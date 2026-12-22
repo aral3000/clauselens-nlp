@@ -142,6 +142,8 @@ def main() -> None:
     pos_weight = compute_pos_weights(train_items)
     print("Positive class weights:", {TARGET_CLASSES[i]: round(float(w), 2) for i, w in enumerate(pos_weight)})
 
+    steps_per_epoch = max(1, (len(train_ds) + args.batch_size - 1) // args.batch_size)
+    warmup_steps = max(1, int(steps_per_epoch * args.epochs * 0.1))
     use_fp16 = torch.cuda.is_available()
     training_args = TrainingArguments(
         output_dir=str(out_dir / "checkpoints"),
@@ -155,7 +157,7 @@ def main() -> None:
         per_device_eval_batch_size=args.batch_size * 2,
         num_train_epochs=args.epochs,
         weight_decay=0.01,
-        warmup_ratio=0.1,
+        warmup_steps=warmup_steps,
         fp16=use_fp16,
         logging_steps=50,
         save_total_limit=2,
