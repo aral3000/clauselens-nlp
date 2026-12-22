@@ -1,0 +1,39 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+*.env.local
+kaggle.json
+
+# Python / Node
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.venv/
+node_modules/
+dist/
+coverage/
+
+# Databases
+*.db
+*.db-journal
+
+# ML artifacts & raw data (weights live on Hugging Face Hub, never in Git)
+ml/data/
+ml/artifacts/
+ml/checkpoints/
+*.onnx
+*.onnx_data
+*.safetensors
+*.pt
+*.pth
+*.bin
+
+# Keep real benchmark reports tracked
+!ml/eval_reports/*.json
+
+# OS / IDE / Vercel
+.vercel/
+.DS_Store
+Thumbs.db
