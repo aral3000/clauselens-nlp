@@ -162,7 +162,8 @@ def stratified_doc_split(
                 if c > 0 and total_counts[cid] > 0:
                     desired = total_counts[cid] * ratio
                     need += (desired - split_counts[name][cid]) / max(desired, 1.0)
-            size_bonus = (target_docs[name] - len(split_docs[name])) * 0.05
+            # Normalize doc deficit so large train target doesn't starve val/test of rare classes.
+            size_bonus = (target_docs[name] - len(split_docs[name])) / max(target_docs[name], 1.0) * 0.05
             score = need + size_bonus
             if score > best_need:
                 best_need = score
@@ -176,6 +177,11 @@ def stratified_doc_split(
     assert set(split_docs["train"]).isdisjoint(split_docs["val"])
     assert set(split_docs["train"]).isdisjoint(split_docs["test"])
     assert set(split_docs["val"]).isdisjoint(split_docs["test"])
+    # Hard stratification assertion: every class with >=10 total positives must appear in all 3 splits.
+    for cid, name in enumerate(TARGET_CLASSES):
+        if total_counts[cid] >= 10:
+            for sp in ("train", "val", "test"):
+                assert split_counts[sp][cid] > 0, f"Class '{name}' missing from {sp} split!"
     return split_docs["train"], split_docs["val"], split_docs["test"]
 
 

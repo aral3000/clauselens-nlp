@@ -14,6 +14,7 @@ from sklearn.metrics import f1_score
 from transformers import (
     AutoModelForSequenceClassification,
     AutoTokenizer,
+    DataCollatorWithPadding,
     EarlyStoppingCallback,
     Trainer,
     TrainingArguments,
@@ -31,7 +32,7 @@ def compute_pos_weights(items: list[dict]) -> torch.Tensor:
     labels = np.array([ex["labels"] for ex in items], dtype=np.float32)
     pos = labels.sum(axis=0)
     neg = len(labels) - pos
-    weights = np.clip(neg / np.maximum(pos, 1.0), 1.0, 15.0)
+    weights = np.clip(neg / np.maximum(pos, 1.0), 1.0, 10.0)
     return torch.tensor(weights, dtype=torch.float32)
 
 
@@ -114,7 +115,7 @@ def main() -> None:
             }
         )
         return ds.map(
-            lambda batch: tokenizer(batch["text"], truncation=True, max_length=args.max_length, padding="max_length"),
+            lambda batch: tokenizer(batch["text"], truncation=True, max_length=args.max_length),
             batched=True,
             remove_columns=["text"],
         )
@@ -170,6 +171,7 @@ def main() -> None:
         train_dataset=train_ds,
         eval_dataset=val_ds,
         processing_class=tokenizer,
+        data_collator=DataCollatorWithPadding(tokenizer),
         compute_metrics=compute_metrics,
         callbacks=[EarlyStoppingCallback(early_stopping_patience=args.patience)],
     )
@@ -190,6 +192,10 @@ def main() -> None:
 
     trainer.save_model(str(out_dir))
     tokenizer.save_pretrained(str(out_dir))
+    ckpt_dir = out_dir / "checkpoints"
+    if ckpt_dir.exists():
+        import shutil
+        shutil.rmtree(ckpt_dir, ignore_errors=True)
     (out_dir / "thresholds.json").write_text(json.dumps(thresholds, indent=2), encoding="utf-8")
     (out_dir / "label_map.json").write_text(json.dumps({"id2label": ID2LABEL, "label2id": LABEL2ID}, indent=2), encoding="utf-8")
     report = {"model_name": args.model_name, "loss": args.loss, "thresholds": thresholds, "val": val_metrics, "test": test_metrics}
