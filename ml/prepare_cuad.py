@@ -218,36 +218,44 @@ def write_jsonl(path: Path, items: list[dict]) -> None:
             f.write(json.dumps(item, ensure_ascii=False) + "\n")
 
 
+def load_cuad_docs(dataset_repo: str) -> dict[str, dict]:
+    """Download official CUAD_v1.json directly (avoids deprecated HF dataset loading scripts)."""
+    from huggingface_hub import hf_hub_download
+
+    json_path = hf_hub_download(repo_id=dataset_repo, filename="CUAD_v1/CUAD_v1.json", repo_type="dataset")
+    raw = json.loads(Path(json_path).read_text(encoding="utf-8"))
+    docs: dict[str, dict] = defaultdict(lambda: {"context": "", "spans": []})
+
+    for entry in raw.get("data", []):
+        title = entry.get("title", "untitled")
+        for para in entry.get("paragraphs", []):
+            context = para.get("context", "")
+            if not docs[title]["context"] and context:
+                docs[title]["context"] = context
+            for qa in para.get("qas", []):
+                target_cls = extract_target_class(qa.get("question", ""))
+                if target_cls is None:
+                    continue
+                class_id = LABEL2ID[target_cls]
+                for ans in qa.get("answers", []):
+                    a_text = ans.get("text") or ""
+                    a_start = ans.get("answer_start", -1)
+                    if a_text and a_start >= 0:
+                        docs[title]["spans"].append((int(a_start), int(a_start) + len(a_text), class_id))
+    return docs
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Build document-level CUAD 8-class dataset.")
-    parser.add_argument("--dataset", default="theatticusproject/cuad-qa")
+    parser.add_argument("--dataset", default="theatticusproject/cuad")
     parser.add_argument("--out-dir", default="ml/data/processed")
     parser.add_argument("--max-chars", type=int, default=1200)
     parser.add_argument("--max-neg-ratio", type=float, default=2.5, help="Negatives per positive chunk in train split.")
     parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args()
 
-    from datasets import load_dataset
-
-    print(f"Loading dataset: {args.dataset}")
-    ds = load_dataset(args.dataset)
-    docs: dict[str, dict] = defaultdict(lambda: {"context": "", "spans": []})
-
-    for split_name in ds.keys():
-        for row in ds[split_name]:
-            target_cls = extract_target_class(row["question"])
-            if target_cls is None:
-                continue
-            title = row["title"]
-            if not docs[title]["context"]:
-                docs[title]["context"] = row["context"]
-            class_id = LABEL2ID[target_cls]
-            answers = row.get("answers") or {}
-            texts = answers.get("text") or []
-            starts = answers.get("answer_start") or []
-            for a_text, a_start in zip(texts, starts):
-                if a_text and a_start >= 0:
-                    docs[title]["spans"].append((int(a_start), int(a_start) + len(a_text), class_id))
+    print(f"Downloading CUAD_v1/CUAD_v1.json from: {args.dataset}")
+    docs = load_cuad_docs(args.dataset)
 
     print(f"Unique contracts loaded: {len(docs)}")
     per_doc_examples = build_examples_for_docs(docs, max_chars=args.max_chars, min_chars=40)
