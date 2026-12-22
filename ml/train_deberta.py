@@ -32,7 +32,8 @@ def compute_pos_weights(items: list[dict]) -> torch.Tensor:
     labels = np.array([ex["labels"] for ex in items], dtype=np.float32)
     pos = labels.sum(axis=0)
     neg = len(labels) - pos
-    weights = np.clip(neg / np.maximum(pos, 1.0), 1.0, 10.0)
+    # Smooth sqrt weighting keeps rare classes boosted without saturating every class to the same cap.
+    weights = np.clip(np.sqrt(neg / np.maximum(pos, 1.0)), 1.0, 8.0)
     return torch.tensor(weights, dtype=torch.float32)
 
 
@@ -130,7 +131,7 @@ def main() -> None:
         problem_type="multi_label_classification",
         id2label=ID2LABEL,
         label2id=LABEL2ID,
-    )
+    ).float()
 
     def compute_metrics(eval_pred):
         logits, labels = eval_pred
