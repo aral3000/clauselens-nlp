@@ -92,6 +92,7 @@ def main() -> None:
     parser.add_argument("--max-length", type=int, default=384)
     parser.add_argument("--epochs", type=int, default=6)
     parser.add_argument("--batch-size", type=int, default=16)
+    parser.add_argument("--grad-accum", type=int, default=1)
     parser.add_argument("--lr", type=float, default=3e-5)
     parser.add_argument("--loss", choices=["bce", "focal"], default="bce")
     parser.add_argument("--patience", type=int, default=2)
@@ -143,7 +144,8 @@ def main() -> None:
     pos_weight = compute_pos_weights(train_items)
     print("Positive class weights:", {TARGET_CLASSES[i]: round(float(w), 2) for i, w in enumerate(pos_weight)})
 
-    steps_per_epoch = max(1, (len(train_ds) + args.batch_size - 1) // args.batch_size)
+    eff_bs = args.batch_size * max(1, args.grad_accum)
+    steps_per_epoch = max(1, (len(train_ds) + eff_bs - 1) // eff_bs)
     warmup_steps = max(1, int(steps_per_epoch * args.epochs * 0.1))
     use_fp16 = torch.cuda.is_available()
     training_args = TrainingArguments(
@@ -154,7 +156,9 @@ def main() -> None:
         metric_for_best_model="macro_f1",
         greater_is_better=True,
         learning_rate=args.lr,
+        lr_scheduler_type="cosine",
         per_device_train_batch_size=args.batch_size,
+        gradient_accumulation_steps=args.grad_accum,
         per_device_eval_batch_size=args.batch_size * 2,
         num_train_epochs=args.epochs,
         weight_decay=0.01,

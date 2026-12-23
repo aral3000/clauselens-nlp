@@ -1,4 +1,4 @@
-"""Export fine-tuned DeBERTa-v3-small to ONNX FP32, optimize, and dynamically quantize to INT8.
+"""Export fine-tuned DeBERTa-v3 to ONNX FP32 and dynamically quantize to INT8.
 
 Uses native torch.onnx.export + onnxruntime quantization (avoids optimum/huggingface_hub version conflicts).
 """
@@ -10,6 +10,7 @@ import inspect
 import shutil
 from pathlib import Path
 
+import onnx
 import onnxruntime as ort
 import torch
 from onnxruntime.quantization import QuantType, quantize_dynamic
@@ -22,7 +23,7 @@ def export_model_to_onnx(model_dir_or_id: str, fp32_dir: Path, int8_dir: Path, o
 
     print(f"1. Loading PyTorch model: {model_dir_or_id}")
     tokenizer = AutoTokenizer.from_pretrained(model_dir_or_id)
-    model = AutoModelForSequenceClassification.from_pretrained(model_dir_or_id).to("cpu").eval()
+    model = AutoModelForSequenceClassification.from_pretrained(model_dir_or_id).to("cpu").float().eval()
 
     sample = tokenizer(
         "This Agreement shall automatically renew for successive 12-month periods unless terminated.",
@@ -51,31 +52,16 @@ def export_model_to_onnx(model_dir_or_id: str, fp32_dir: Path, int8_dir: Path, o
     with torch.no_grad():
         torch.onnx.export(model, dummy_inputs, str(fp32_path), **export_kwargs)
 
-    opt_path = fp32_dir / "model_opt.onnx"
-    quant_src = fp32_path
-    try:
-        print("3. Running ONNX Runtime graph optimization (ORT_ENABLE_EXTENDED)...")
-        opts = ort.SessionOptions()
-        opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_EXTENDED
-        opts.optimized_model_filepath = str(opt_path)
-        ort.InferenceSession(str(fp32_path), sess_options=opts, providers=["CPUExecutionProvider"])
-        if opt_path.exists() and opt_path.stat().st_size > 0:
-            quant_src = opt_path
-            print("Graph optimization succeeded.")
-    except Exception as exc:
-        print(f"Graph optimization skipped ({type(exc).__name__}: {exc}); quantizing raw FP32 ONNX.")
-
+    # Quantize raw FP32 ONNX directly; ORT_ENABLE_EXTENDED adds com.microsoft contrib ops that break shape_inference.
     int8_path = int8_dir / "model_quantized.onnx"
-    print(f"4. Applying dynamic INT8 quantization -> {int8_path}")
+    print(f"3. Applying dynamic INT8 quantization -> {int8_path}")
     quantize_dynamic(
-        model_input=str(quant_src),
+        model_input=str(fp32_path),
         model_output=str(int8_path),
         weight_type=QuantType.QInt8,
         per_channel=False,
+        extra_options={"DefaultTensorType": onnx.TensorProto.FLOAT},
     )
-    # Remove intermediate opt file to keep artifact folders compact.
-    if opt_path.exists():
-        opt_path.unlink(missing_ok=True)
 
     tokenizer.save_pretrained(fp32_dir)
     tokenizer.save_pretrained(int8_dir)
@@ -92,8 +78,10 @@ def export_model_to_onnx(model_dir_or_id: str, fp32_dir: Path, int8_dir: Path, o
     print("FP32 size MB:", round(fp32_path.stat().st_size / 1e6, 2))
     print("INT8 size MB:", round(int8_path.stat().st_size / 1e6, 2))
 
-    # Sanity smoke check with ONNX Runtime CPU session.
-    sess = ort.InferenceSession(str(int8_path), providers=["CPUExecutionProvider"])
+    # Sanity smoke check with ONNX Runtime CPU session (ORT_ENABLE_ALL applies graph fusions at load time).
+    opts = ort.SessionOptions()
+    opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
+    sess = ort.InferenceSession(str(int8_path), sess_options=opts, providers=["CPUExecutionProvider"])
     sess_inputs = {inp.name for inp in sess.get_inputs()}
     feed = {k: v.numpy() for k, v in sample.items() if k in sess_inputs}
     out = sess.run(None, feed)[0]

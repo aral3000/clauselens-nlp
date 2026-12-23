@@ -56,7 +56,7 @@ def latency_summary(times_ms: list[float]) -> dict[str, float]:
     }
 
 
-def benchmark_pytorch(model_dir: Path, tokenizer, items: list[dict], labels: np.ndarray, thresholds: dict, max_length: int, latency_samples: int) -> dict:
+def benchmark_pytorch(model_dir: Path, model_variant: str, tokenizer, items: list[dict], labels: np.ndarray, thresholds: dict, max_length: int, latency_samples: int) -> dict:
     proc = psutil.Process(os.getpid())
     gc.collect()
     base_rss = proc.memory_info().rss
@@ -96,7 +96,7 @@ def benchmark_pytorch(model_dir: Path, tokenizer, items: list[dict], labels: np.
     if size_mb == 0:
         size_mb = dir_model_size_mb(model_dir, ".bin")
     return {
-        "model_variant": "deberta-v3-small",
+        "model_variant": model_variant,
         "precision": "PYTORCH_FP32",
         **metrics,
         **latency_summary(times_ms),
@@ -105,7 +105,7 @@ def benchmark_pytorch(model_dir: Path, tokenizer, items: list[dict], labels: np.
     }
 
 
-def benchmark_onnx(onnx_dir: Path, precision_label: str, tokenizer, items: list[dict], labels: np.ndarray, thresholds: dict, max_length: int, latency_samples: int) -> dict:
+def benchmark_onnx(onnx_dir: Path, model_variant: str, precision_label: str, tokenizer, items: list[dict], labels: np.ndarray, thresholds: dict, max_length: int, latency_samples: int) -> dict:
     proc = psutil.Process(os.getpid())
     gc.collect()
     base_rss = proc.memory_info().rss
@@ -151,7 +151,7 @@ def benchmark_onnx(onnx_dir: Path, precision_label: str, tokenizer, items: list[
 
     size_mb = round(onnx_path.stat().st_size / 1e6, 2)
     return {
-        "model_variant": "deberta-v3-small",
+        "model_variant": model_variant,
         "precision": precision_label,
         **metrics,
         **latency_summary(times_ms),
@@ -173,16 +173,18 @@ def main() -> None:
 
     fp32_dir = Path(args.fp32_dir)
     thresholds = json.loads((fp32_dir / "thresholds.json").read_text(encoding="utf-8"))
+    cfg = json.loads((fp32_dir / "config.json").read_text(encoding="utf-8")) if (fp32_dir / "config.json").exists() else {}
+    model_variant = str(cfg.get("_name_or_path") or "deberta-v3").split("/")[-1]
     items = load_jsonl(Path(args.test_file))
     labels = np.array([ex["labels"] for ex in items], dtype=int)
     tokenizer = AutoTokenizer.from_pretrained(str(fp32_dir))
 
     n_lat = min(args.latency_samples, len(items))
-    print(f"Benchmarking on {len(items)} test segments ({n_lat} latency runs on CPU)...")
+    print(f"Benchmarking {model_variant} on {len(items)} test segments ({n_lat} latency runs on CPU)...")
 
-    pt_res = benchmark_pytorch(fp32_dir, tokenizer, items, labels, thresholds, args.max_length, n_lat)
-    onnx_fp32_res = benchmark_onnx(Path(args.onnx_fp32_dir), "ONNX_FP32", tokenizer, items, labels, thresholds, args.max_length, n_lat)
-    onnx_int8_res = benchmark_onnx(Path(args.onnx_int8_dir), "ONNX_INT8", tokenizer, items, labels, thresholds, args.max_length, n_lat)
+    pt_res = benchmark_pytorch(fp32_dir, model_variant, tokenizer, items, labels, thresholds, args.max_length, n_lat)
+    onnx_fp32_res = benchmark_onnx(Path(args.onnx_fp32_dir), model_variant, "ONNX_FP32", tokenizer, items, labels, thresholds, args.max_length, n_lat)
+    onnx_int8_res = benchmark_onnx(Path(args.onnx_int8_dir), model_variant, "ONNX_INT8", tokenizer, items, labels, thresholds, args.max_length, n_lat)
 
     speedup_pct = round((1.0 - onnx_int8_res["p95_ms"] / max(pt_res["p95_ms"], 1e-6)) * 100.0, 2)
     f1_drop_pp = round((pt_res["macro_f1"] - onnx_int8_res["macro_f1"]) * 100.0, 2)
