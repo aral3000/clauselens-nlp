@@ -10,7 +10,7 @@ TARGET_CLASSES: list[str] = [
     "IP Ownership Assignment",
     "Liquidated Damages",
     "Audit Rights",
-    "Governing Law / Indemnification",
+    "Governing Law",
 ]
 
 LABEL2ID: dict[str, int] = {name: idx for idx, name in enumerate(TARGET_CLASSES)}
@@ -30,8 +30,7 @@ CUAD_CATEGORY_TO_CLASS: dict[str, str] = {
     "ownership of ip": "IP Ownership Assignment",
     "liquidated damages": "Liquidated Damages",
     "audit rights": "Audit Rights",
-    "governing law": "Governing Law / Indemnification",
-    "indemnification": "Governing Law / Indemnification",
+    "governing law": "Governing Law",
 }
 
 RISK_WEIGHTS: dict[str, int] = {
@@ -42,5 +41,5 @@ RISK_WEIGHTS: dict[str, int] = {
     "IP Ownership Assignment": 22,
     "Liquidated Damages": 18,
     "Audit Rights": 10,
-    "Governing Law / Indemnification": 15,
+    "Governing Law": 15,
 }

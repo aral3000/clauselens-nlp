@@ -21,11 +21,8 @@ from transformers import (
 )
 
 from config import ID2LABEL, LABEL2ID, TARGET_CLASSES
-
-
-def load_jsonl(path: Path) -> list[dict]:
-    with path.open("r", encoding="utf-8") as f:
-        return [json.loads(line) for line in f if line.strip()]
+from metrics import eval_with_thresholds, tune_thresholds
+from predictions import load_jsonl, save_predictions
 
 
 def compute_pos_weights(items: list[dict]) -> torch.Tensor:
@@ -35,31 +32,6 @@ def compute_pos_weights(items: list[dict]) -> torch.Tensor:
     # Smooth sqrt weighting keeps rare classes boosted without saturating every class to the same cap.
     weights = np.clip(np.sqrt(neg / np.maximum(pos, 1.0)), 1.0, 8.0)
     return torch.tensor(weights, dtype=torch.float32)
-
-
-def tune_thresholds(probs: np.ndarray, labels: np.ndarray) -> dict[str, float]:
-    thresholds: dict[str, float] = {}
-    grid = np.linspace(0.20, 0.80, 25)
-    for cid, name in enumerate(TARGET_CLASSES):
-        best_t, best_f1 = 0.5, -1.0
-        for t in grid:
-            preds = (probs[:, cid] >= t).astype(int)
-            score = f1_score(labels[:, cid], preds, zero_division=0)
-            if score > best_f1:
-                best_f1 = score
-                best_t = float(t)
-        thresholds[name] = round(best_t, 4)
-    return thresholds
-
-
-def eval_with_thresholds(probs: np.ndarray, labels: np.ndarray, thresholds: dict[str, float]) -> dict:
-    preds = np.zeros_like(labels, dtype=int)
-    per_class = {}
-    for cid, name in enumerate(TARGET_CLASSES):
-        preds[:, cid] = (probs[:, cid] >= thresholds[name]).astype(int)
-        per_class[name] = round(float(f1_score(labels[:, cid], preds[:, cid], zero_division=0)), 4)
-    macro_f1 = float(f1_score(labels, preds, average="macro", zero_division=0))
-    return {"macro_f1": round(macro_f1, 4), "per_class_f1": per_class}
 
 
 class WeightedMultiLabelTrainer(Trainer):
@@ -196,6 +168,11 @@ def main() -> None:
     test_probs = 1.0 / (1.0 + np.exp(-test_out.predictions))
     test_labels = np.array(test_out.label_ids, dtype=int)
     test_metrics = eval_with_thresholds(test_probs, test_labels, thresholds)
+
+    # Every val/test segment is scored once and stored, so blends and thresholds need no further GPU time.
+    full = {split: load_jsonl(data_dir / f"{split}_full.jsonl") for split in ("val", "test")}
+    full_probs = {split: 1.0 / (1.0 + np.exp(-trainer.predict(tokenize_split(items)).predictions)) for split, items in full.items()}
+    save_predictions(out_dir, full["val"], full_probs["val"], full["test"], full_probs["test"])
 
     trainer.save_model(str(out_dir))
     tokenizer.save_pretrained(str(out_dir))

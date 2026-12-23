@@ -256,7 +256,7 @@ def main() -> None:
     parser.add_argument("--dataset", default="theatticusproject/cuad")
     parser.add_argument("--out-dir", default="ml/data/processed")
     parser.add_argument("--max-chars", type=int, default=1200)
-    parser.add_argument("--max-neg-ratio", type=float, default=2.5, help="Negatives per positive chunk in train split.")
+    parser.add_argument("--max-neg-ratio", type=float, default=2.5, help="Negatives per positive chunk in train split; 0 keeps all.")
     parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args()
 
@@ -271,7 +271,8 @@ def main() -> None:
     val_items = [ex for t in val_docs for ex in per_doc_examples[t]]
     test_items = [ex for t in test_docs for ex in per_doc_examples[t]]
 
-    # Subsample negatives on train only; keep val/test realistic (or cap at 4x if huge).
+    # Cap val/test negatives at 4x for the headline metric; the *_full splits keep every negative, as in a real contract.
+    val_full, test_full = val_items, test_items
     train_items = subsample_negatives(train_items, args.max_neg_ratio, args.seed)
     val_items = subsample_negatives(val_items, 4.0, args.seed + 1)
     test_items = subsample_negatives(test_items, 4.0, args.seed + 2)
@@ -280,6 +281,8 @@ def main() -> None:
     write_jsonl(out_dir / "train.jsonl", train_items)
     write_jsonl(out_dir / "val.jsonl", val_items)
     write_jsonl(out_dir / "test.jsonl", test_items)
+    write_jsonl(out_dir / "val_full.jsonl", val_full)
+    write_jsonl(out_dir / "test_full.jsonl", test_full)
 
     stats = {
         "source_dataset": args.dataset,
@@ -288,6 +291,8 @@ def main() -> None:
         "train": summarize_split(train_items),
         "val": summarize_split(val_items),
         "test": summarize_split(test_items),
+        "val_full": summarize_split(val_full),
+        "test_full": summarize_split(test_full),
     }
     (out_dir / "dataset_stats.json").write_text(json.dumps(stats, indent=2), encoding="utf-8")
     print(json.dumps(stats, indent=2))
