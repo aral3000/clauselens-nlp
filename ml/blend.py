@@ -8,7 +8,7 @@ from pathlib import Path
 
 import numpy as np
 
-from metrics import bootstrap_ci, cross_fitted_macro_f1, eval_with_thresholds, tune_thresholds
+from metrics import apply_thresholds, bootstrap_ci, bootstrap_gain_ci, cross_fitted_macro_f1, eval_with_thresholds, tune_thresholds
 from predictions import load_jsonl, load_probs
 
 WEIGHTS = [round(w * 0.1, 1) for w in range(11)]
@@ -55,15 +55,17 @@ def main() -> None:
     # "_full" splits keep every negative segment, as in a real contract, so they need their own thresholds.
     for suffix in ("", "_full"):
         val, test = f"val{suffix}", f"test{suffix}"
-        report[test] = {}
+        report[test], preds = {}, {}
         for name, w in (("blend", weight), ("deberta", 1.0), ("tfidf", 0.0)):
             val_probs, test_probs = (mix(probs(model_dir, s), probs(args.tfidf_dir, s), w) for s in (val, test))
             thresholds = tune_thresholds(val_probs, labels[val])
+            preds[name] = apply_thresholds(test_probs, thresholds)
             report[test][name] = {
                 **eval_with_thresholds(test_probs, labels[test], thresholds),
                 "ci95": bootstrap_ci(test_probs, labels[test], thresholds, groups[test]),
                 "thresholds": thresholds,
             }
+        report[test]["blend_gain_over_tfidf_ci95"] = bootstrap_gain_ci(preds["blend"], preds["tfidf"], labels[test], groups[test])
 
     out_file = Path(args.out_file)
     out_file.parent.mkdir(parents=True, exist_ok=True)

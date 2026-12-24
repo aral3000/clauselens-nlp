@@ -56,7 +56,7 @@ class OutputsSurviveTest(unittest.TestCase):
 
     def test_export_uses_the_model_chosen_by_the_blend(self):
         with tempfile.TemporaryDirectory() as tmp:
-            commands = self.run_until("ml/export_nli_onnx.py", Path(tmp))
+            commands = self.run_until("ml/benchmark.py", Path(tmp))
             export = next(c for c in commands if "ml/export_onnx_int8.py" in c)
             blend = next(c for c in commands if "ml/blend.py" in c)
             self.assertEqual(option(export, "--model-dir"), blend[blend.index("--candidates") + 2])

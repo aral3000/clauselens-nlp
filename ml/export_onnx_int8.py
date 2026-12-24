@@ -40,7 +40,7 @@ def quantize_to_int8(fp32_path: Path, int8_path: Path) -> None:
 
 
 def onnx_logits(onnx_path: Path, tokenizer, texts: list, max_length: int = 384, batch_size: int = 16) -> np.ndarray:
-    """Run CPU inference. Each text is a string, or a (premise, hypothesis) tuple for cross-encoders."""
+    """Run CPU inference in batches."""
     opts = ort.SessionOptions()
     opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
     sess = ort.InferenceSession(str(onnx_path), sess_options=opts, providers=["CPUExecutionProvider"])

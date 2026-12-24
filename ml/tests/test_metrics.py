@@ -9,7 +9,15 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from config import TARGET_CLASSES
-from metrics import bootstrap_ci, cross_fitted_macro_f1, eval_with_thresholds, tune_thresholds
+from metrics import (
+    bootstrap_ci,
+    bootstrap_gain_ci,
+    cross_fitted_macro_f1,
+    eval_with_thresholds,
+    latency_summary,
+    phase1_gate,
+    tune_thresholds,
+)
 
 N = len(TARGET_CLASSES)
 
@@ -62,6 +70,43 @@ class BootstrapTest(unittest.TestCase):
         point = eval_with_thresholds(probs, labels, thresholds)["macro_f1"]
         self.assertLess(low, point)
         self.assertGreater(high, point)
+
+
+class BootstrapGainTest(unittest.TestCase):
+    def test_identical_predictions_have_no_gain(self):
+        probs, labels, groups = make_data(signal=0.3)
+        preds = probs >= 0.5
+        self.assertEqual(bootstrap_gain_ci(preds, preds, labels, groups, rounds=50), [0.0, 0.0])
+
+    def test_clear_gain_is_positive_and_its_reverse_is_negative(self):
+        probs, labels, groups = make_data(signal=0.1)
+        weak, perfect = probs >= 0.5, labels.astype(bool)
+        self.assertGreater(bootstrap_gain_ci(perfect, weak, labels, groups, rounds=50)[0], 0.0)
+        self.assertLess(bootstrap_gain_ci(weak, perfect, labels, groups, rounds=50)[1], 0.0)
+
+
+class LatencySummaryTest(unittest.TestCase):
+    def test_one_slow_pass_does_not_change_the_result(self):
+        passes = [[10.0, 20.0], [10.0, 20.0], [900.0, 900.0]]
+        self.assertEqual(latency_summary(passes)["mean_ms"], 15.0)
+
+
+class Phase1GateTest(unittest.TestCase):
+    def test_hand_computed_gate(self):
+        gate = phase1_gate({"macro_f1": 0.82, "p95_ms": 200.0}, {"macro_f1": 0.81, "p95_ms": 100.0})
+        self.assertEqual((gate["f1_drop_pp"], gate["latency_reduction_pct"]), (1.0, 50.0))
+        self.assertTrue(gate["all_passed"])
+
+    def test_each_missed_goal_fails_the_gate(self):
+        cases = {
+            "macro_f1_min_0_80": ({"macro_f1": 0.80, "p95_ms": 200.0}, {"macro_f1": 0.79, "p95_ms": 100.0}),
+            "f1_drop_max_1_5pp": ({"macro_f1": 0.82, "p95_ms": 200.0}, {"macro_f1": 0.80, "p95_ms": 100.0}),
+            "latency_reduction_min_40pct": ({"macro_f1": 0.82, "p95_ms": 200.0}, {"macro_f1": 0.82, "p95_ms": 121.0}),
+        }
+        for missed, (torch_res, int8_res) in cases.items():
+            gate = phase1_gate(torch_res, int8_res)
+            self.assertEqual([goal for goal in cases if not gate[goal]], [missed])
+            self.assertFalse(gate["all_passed"])
 
 
 if __name__ == "__main__":

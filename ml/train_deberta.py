@@ -1,4 +1,4 @@
-"""Fine-tune microsoft/deberta-v3-small for 8-class CUAD clause comprehension."""
+"""Fine-tune DeBERTa-v3 to detect the 8 CUAD clause classes."""
 
 from __future__ import annotations
 
@@ -35,30 +35,22 @@ def compute_pos_weights(items: list[dict]) -> torch.Tensor:
 
 
 class WeightedMultiLabelTrainer(Trainer):
-    def __init__(self, pos_weight: torch.Tensor, loss_type: str = "bce", focal_gamma: float = 2.0, **kwargs):
+    def __init__(self, pos_weight: torch.Tensor, **kwargs):
         super().__init__(**kwargs)
         self.pos_weight = pos_weight
-        self.loss_type = loss_type
-        self.focal_gamma = focal_gamma
 
     def compute_loss(self, model, inputs, return_outputs=False, **kwargs):
         labels = inputs.pop("labels").float()
         outputs = model(**inputs)
         logits = outputs.logits
         pw = self.pos_weight.to(logits.device)
-        bce = nn.functional.binary_cross_entropy_with_logits(logits, labels, pos_weight=pw, reduction="none")
-        if self.loss_type == "focal":
-            probs = torch.sigmoid(logits)
-            pt = torch.where(labels == 1, probs, 1.0 - probs)
-            loss = ((1.0 - pt) ** self.focal_gamma * bce).mean()
-        else:
-            loss = bce.mean()
+        loss = nn.functional.binary_cross_entropy_with_logits(logits, labels, pos_weight=pw)
         return (loss, outputs) if return_outputs else loss
 
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--model-name", default="microsoft/deberta-v3-small")
+    parser.add_argument("--model-name", default="microsoft/deberta-v3-base")
     parser.add_argument("--data-dir", default="ml/data/processed")
     parser.add_argument("--output-dir", default="ml/artifacts/deberta-cuad-fp32")
     parser.add_argument("--max-length", type=int, default=384)
@@ -66,7 +58,6 @@ def main() -> None:
     parser.add_argument("--batch-size", type=int, default=16)
     parser.add_argument("--grad-accum", type=int, default=1)
     parser.add_argument("--lr", type=float, default=3e-5)
-    parser.add_argument("--loss", choices=["bce", "focal"], default="bce")
     parser.add_argument("--patience", type=int, default=2)
     parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args()
@@ -144,7 +135,6 @@ def main() -> None:
 
     trainer = WeightedMultiLabelTrainer(
         pos_weight=pos_weight,
-        loss_type=args.loss,
         model=model,
         args=training_args,
         train_dataset=train_ds,
@@ -182,7 +172,7 @@ def main() -> None:
         shutil.rmtree(ckpt_dir, ignore_errors=True)
     (out_dir / "thresholds.json").write_text(json.dumps(thresholds, indent=2), encoding="utf-8")
     (out_dir / "label_map.json").write_text(json.dumps({"id2label": ID2LABEL, "label2id": LABEL2ID}, indent=2), encoding="utf-8")
-    report = {"model_name": args.model_name, "loss": args.loss, "thresholds": thresholds, "val": val_metrics, "test": test_metrics}
+    report = {"model_name": args.model_name, "thresholds": thresholds, "val": val_metrics, "test": test_metrics}
     (out_dir / "train_eval_report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(json.dumps(report, indent=2))
 

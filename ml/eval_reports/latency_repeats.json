@@ -1,10 +1,11 @@
 {
   "unit": "ms per text segment, max 384 tokens",
-  "method": "Median of 3 passes over the same test segments, then percentiles. Kaggle CPU, 4 cores.",
-  "model": "DeBERTa-v3-base selected in blend_report.json",
+  "method": "Earlier repeated measurements of the selected DeBERTa-v3-base model without TF-IDF. Each value is based on the median of 3 passes over the same test segments. Kaggle CPU, 4 cores.",
+  "note": "Measured in separate notebooks that are not in this repository. The current method is in ml/benchmark.py, with its result in benchmark_summary.json.",
   "runs": [
     {
       "date": "2026-12-24",
+      "tokenization_included": true,
       "pytorch": {
         "p50": 181.7,
         "p95": 357.3,
@@ -24,6 +25,7 @@
     },
     {
       "date": "2026-12-23",
+      "tokenization_included": false,
       "pytorch": {
         "p50": 280.3,
         "p95": 581.0,

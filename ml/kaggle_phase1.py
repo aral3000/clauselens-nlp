@@ -47,7 +47,6 @@ def main() -> None:
         "onnx>=1.16,<2.0",
         "onnxruntime>=1.19,<1.23",
         "huggingface_hub>=0.25",
-        "psutil>=5.9",
         "sentencepiece>=0.2",
         "protobuf>=4.25",
     ])
@@ -69,7 +68,6 @@ def main() -> None:
             "--grad-accum", "2",
             "--lr", "2e-5",
             "--max-length", "384",
-            "--loss", "bce",
             "--output-dir", out_dir,
         )
         keep_dir(out_dir)
@@ -86,9 +84,6 @@ def main() -> None:
         "--parity-file", f"{DATA}/val.jsonl",
     )
     shutil.make_archive(str(WORK / "clauselens-deberta-int8"), "zip", REPO_DIR / "ml/artifacts/deberta-cuad-onnx-int8")
-
-    run_ml("export_nli_onnx.py", "--onnx-fp32-dir", "ml/artifacts/nli-onnx-fp32", "--onnx-int8-dir", "ml/artifacts/nli-onnx-int8")
-    shutil.make_archive(str(WORK / "clauselens-nli-int8"), "zip", REPO_DIR / "ml/artifacts/nli-onnx-int8")
 
     run_ml(
         "benchmark.py",

@@ -3,24 +3,24 @@
 from __future__ import annotations
 
 import argparse
-import gc
 import json
 import os
 import platform
+import subprocess
 import time
 from collections.abc import Callable
 from datetime import datetime, timezone
+from importlib.metadata import version
 from pathlib import Path
 
 import joblib
 import numpy as np
 import onnxruntime as ort
-import psutil
 import torch
 from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
 from blend import mix
-from metrics import eval_with_thresholds
+from metrics import eval_with_thresholds, latency_summary, phase1_gate
 from predictions import load_jsonl
 
 Blend = Callable[[np.ndarray, list[str]], np.ndarray]
@@ -34,23 +34,40 @@ def dir_model_size_mb(path: Path, ext: str) -> float:
     return round(sum(p.stat().st_size for p in path.rglob(f"*{ext}") if "optimized" not in p.parts) / 1e6, 2)
 
 
-def latency_summary(times_ms: list[float]) -> dict[str, float]:
-    arr = np.array(times_ms, dtype=np.float64)
+def cpu_name() -> str:
+    info = Path("/proc/cpuinfo")
+    names = [line.split(":", 1)[1].strip() for line in info.read_text().splitlines() if line.startswith("model name")] if info.exists() else []
+    return names[0] if names else platform.processor() or platform.machine()
+
+
+def code_version() -> str:
+    """Commit of this repository, marked -dirty when files were changed after it."""
+    res = subprocess.run(["git", "describe", "--always", "--dirty"], cwd=Path(__file__).parent, capture_output=True, text=True)
+    return res.stdout.strip() or "unknown"
+
+
+def time_passes(predict: Callable[[dict], object], feeds: list[dict], passes: int) -> list[list[float]]:
+    """Milliseconds per segment, per pass. Tokenization is done beforehand and not timed."""
+    out = []
+    for _ in range(passes):
+        times = []
+        for feed in feeds:
+            t0 = time.perf_counter()
+            predict(feed)
+            times.append((time.perf_counter() - t0) * 1000.0)
+        out.append(times)
+    return out
+
+
+def score(probs: np.ndarray, items: list[dict], labels: np.ndarray, blend: Blend, thresholds: dict, deberta_thresholds: dict) -> dict:
     return {
-        "p50_ms": round(float(np.percentile(arr, 50)), 2),
-        "p95_ms": round(float(np.percentile(arr, 95)), 2),
-        "p99_ms": round(float(np.percentile(arr, 99)), 2),
-        "mean_ms": round(float(arr.mean()), 2),
+        **eval_with_thresholds(blend(probs, [ex["text"] for ex in items]), labels, thresholds),
+        "deberta_only_macro_f1": eval_with_thresholds(probs, labels, deberta_thresholds)["macro_f1"],
     }
 
 
-def benchmark_pytorch(model_dir: Path, model_variant: str, tokenizer, items: list[dict], labels: np.ndarray, thresholds: dict, blend: Blend, max_length: int, latency_samples: int) -> dict:
-    proc = psutil.Process(os.getpid())
-    gc.collect()
-    base_rss = proc.memory_info().rss
-
+def benchmark_pytorch(model_dir: Path, model_variant: str, tokenizer, items: list[dict], labels: np.ndarray, thresholds: dict, deberta_thresholds: dict, blend: Blend, max_length: int, latency_samples: int, passes: int) -> dict:
     model = AutoModelForSequenceClassification.from_pretrained(str(model_dir)).to("cpu").eval()
-    peak_rss = max(base_rss, proc.memory_info().rss)
 
     # Warm-up
     warm = tokenizer(items[0]["text"], return_tensors="pt", truncation=True, max_length=max_length)
@@ -67,18 +84,13 @@ def benchmark_pytorch(model_dir: Path, model_variant: str, tokenizer, items: lis
             enc = tokenizer(batch_txt, return_tensors="pt", truncation=True, padding=True, max_length=max_length)
             logits = model(**enc).logits.numpy()
             all_probs.append(sigmoid(logits))
-            peak_rss = max(peak_rss, proc.memory_info().rss)
     probs = np.vstack(all_probs)
-    metrics = eval_with_thresholds(blend(probs, [ex["text"] for ex in items]), labels, thresholds)
+    metrics = score(probs, items, labels, blend, thresholds, deberta_thresholds)
 
-    # Single-segment CPU latency
-    times_ms = []
+    # DeBERTa latency, one segment at a time
+    feeds = [tokenizer(ex["text"], return_tensors="pt", truncation=True, max_length=max_length) for ex in items[:latency_samples]]
     with torch.no_grad():
-        for ex in items[:latency_samples]:
-            enc = tokenizer(ex["text"], return_tensors="pt", truncation=True, max_length=max_length)
-            t0 = time.perf_counter()
-            blend(sigmoid(model(**enc).logits.numpy()), [ex["text"]])
-            times_ms.append((time.perf_counter() - t0) * 1000.0)
+        times_ms = time_passes(lambda feed: model(**feed), feeds, passes)
 
     size_mb = dir_model_size_mb(model_dir, ".safetensors")
     if size_mb == 0:
@@ -89,15 +101,10 @@ def benchmark_pytorch(model_dir: Path, model_variant: str, tokenizer, items: lis
         **metrics,
         **latency_summary(times_ms),
         "model_size_mb": size_mb,
-        "peak_ram_rss_mb": round(peak_rss / 1e6, 2),
     }
 
 
-def benchmark_onnx(onnx_dir: Path, model_variant: str, precision_label: str, tokenizer, items: list[dict], labels: np.ndarray, thresholds: dict, blend: Blend, max_length: int, latency_samples: int) -> dict:
-    proc = psutil.Process(os.getpid())
-    gc.collect()
-    base_rss = proc.memory_info().rss
-
+def benchmark_onnx(onnx_dir: Path, model_variant: str, precision_label: str, tokenizer, items: list[dict], labels: np.ndarray, thresholds: dict, deberta_thresholds: dict, blend: Blend, max_length: int, latency_samples: int, passes: int) -> dict:
     onnx_files = sorted(p for p in onnx_dir.glob("*.onnx"))
     if not onnx_files:
         raise FileNotFoundError(f"No .onnx file in {onnx_dir}")
@@ -107,7 +114,6 @@ def benchmark_onnx(onnx_dir: Path, model_variant: str, precision_label: str, tok
     sess_opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
     session = ort.InferenceSession(str(onnx_path), sess_options=sess_opts, providers=["CPUExecutionProvider"])
     input_names = {inp.name for inp in session.get_inputs()}
-    peak_rss = max(base_rss, proc.memory_info().rss)
 
     def to_feed(texts: list[str]) -> dict[str, np.ndarray]:
         enc = tokenizer(texts, return_tensors="np", truncation=True, padding=True, max_length=max_length)
@@ -125,17 +131,12 @@ def benchmark_onnx(onnx_dir: Path, model_variant: str, precision_label: str, tok
         feed = to_feed([ex["text"] for ex in items[i : i + bs]])
         logits = session.run(None, feed)[0]
         all_probs.append(sigmoid(logits))
-        peak_rss = max(peak_rss, proc.memory_info().rss)
     probs = np.vstack(all_probs)
-    metrics = eval_with_thresholds(blend(probs, [ex["text"] for ex in items]), labels, thresholds)
+    metrics = score(probs, items, labels, blend, thresholds, deberta_thresholds)
 
-    # Single-segment CPU latency
-    times_ms = []
-    for ex in items[:latency_samples]:
-        feed = to_feed([ex["text"]])
-        t0 = time.perf_counter()
-        blend(sigmoid(session.run(None, feed)[0]), [ex["text"]])
-        times_ms.append((time.perf_counter() - t0) * 1000.0)
+    # DeBERTa latency, one segment at a time
+    feeds = [to_feed([ex["text"]]) for ex in items[:latency_samples]]
+    times_ms = time_passes(lambda feed: session.run(None, feed), feeds, passes)
 
     size_mb = round(onnx_path.stat().st_size / 1e6, 2)
     return {
@@ -144,7 +145,6 @@ def benchmark_onnx(onnx_dir: Path, model_variant: str, precision_label: str, tok
         **metrics,
         **latency_summary(times_ms),
         "model_size_mb": size_mb,
-        "peak_ram_rss_mb": round(peak_rss / 1e6, 2),
     }
 
 
@@ -153,24 +153,27 @@ def main() -> None:
     parser.add_argument("--fp32-dir", default="ml/artifacts/deberta-cuad-fp32")
     parser.add_argument("--onnx-fp32-dir", default="ml/artifacts/deberta-cuad-onnx-fp32")
     parser.add_argument("--onnx-int8-dir", default="ml/artifacts/deberta-cuad-onnx-int8")
-    parser.add_argument("--blend-file", default="", help="blend_report.json; adds the TF-IDF model to every variant, latency included.")
+    parser.add_argument("--blend-file", default="", help="blend_report.json; scores every variant blended with the TF-IDF model. Latency always covers DeBERTa only.")
     parser.add_argument("--tfidf-dir", default="ml/artifacts/tfidf")
     parser.add_argument("--test-file", default="ml/data/processed/test.jsonl")
     parser.add_argument("--out-file", default="ml/eval_reports/benchmark_summary.json")
     parser.add_argument("--max-length", type=int, default=384)
     parser.add_argument("--latency-samples", type=int, default=100)
+    parser.add_argument("--latency-passes", type=int, default=3)
     args = parser.parse_args()
 
     fp32_dir = Path(args.fp32_dir)
     if args.blend_file:
         report = json.loads(Path(args.blend_file).read_text(encoding="utf-8"))
         weight, thresholds = report["deberta_weight"], report["test"]["blend"]["thresholds"]
+        deberta_thresholds = report["test"]["deberta"]["thresholds"]
         tfidf = joblib.load(Path(args.tfidf_dir) / "model.joblib")
 
         def blend(probs: np.ndarray, texts: list[str]) -> np.ndarray:
             return mix(probs, tfidf.predict_proba(texts), weight)
     else:
         weight, thresholds = 1.0, json.loads((fp32_dir / "thresholds.json").read_text(encoding="utf-8"))
+        deberta_thresholds = thresholds
 
         def blend(probs: np.ndarray, texts: list[str]) -> np.ndarray:
             return probs
@@ -181,36 +184,27 @@ def main() -> None:
     tokenizer = AutoTokenizer.from_pretrained(str(fp32_dir))
 
     n_lat = min(args.latency_samples, len(items))
-    print(f"Benchmarking {model_variant} on {len(items)} test segments ({n_lat} latency runs on CPU)...")
+    print(f"Benchmarking {model_variant} on {len(items)} test segments ({args.latency_passes} latency passes over {n_lat} segments)...")
 
-    pt_res = benchmark_pytorch(fp32_dir, model_variant, tokenizer, items, labels, thresholds, blend, args.max_length, n_lat)
-    onnx_fp32_res = benchmark_onnx(Path(args.onnx_fp32_dir), model_variant, "ONNX_FP32", tokenizer, items, labels, thresholds, blend, args.max_length, n_lat)
-    onnx_int8_res = benchmark_onnx(Path(args.onnx_int8_dir), model_variant, "ONNX_INT8", tokenizer, items, labels, thresholds, blend, args.max_length, n_lat)
-
-    speedup_pct = round((1.0 - onnx_int8_res["p95_ms"] / max(pt_res["p95_ms"], 1e-6)) * 100.0, 2)
-    f1_drop_pp = round((pt_res["macro_f1"] - onnx_int8_res["macro_f1"]) * 100.0, 2)
-
-    gate = {
-        "macro_f1_min_0_80": onnx_int8_res["macro_f1"] >= 0.80,
-        "latency_reduction_pct": speedup_pct,
-        "latency_reduction_min_40pct": speedup_pct >= 40.0,
-        "f1_drop_pp": f1_drop_pp,
-        "f1_drop_max_1_5pp": f1_drop_pp <= 1.5,
-    }
-    gate["all_passed"] = bool(gate["macro_f1_min_0_80"] and gate["latency_reduction_min_40pct"] and gate["f1_drop_max_1_5pp"])
+    pt_res = benchmark_pytorch(fp32_dir, model_variant, tokenizer, items, labels, thresholds, deberta_thresholds, blend, args.max_length, n_lat, args.latency_passes)
+    onnx_fp32_res = benchmark_onnx(Path(args.onnx_fp32_dir), model_variant, "ONNX_FP32", tokenizer, items, labels, thresholds, deberta_thresholds, blend, args.max_length, n_lat, args.latency_passes)
+    onnx_int8_res = benchmark_onnx(Path(args.onnx_int8_dir), model_variant, "ONNX_INT8", tokenizer, items, labels, thresholds, deberta_thresholds, blend, args.max_length, n_lat, args.latency_passes)
 
     summary = {
         "evaluated_at": datetime.now(timezone.utc).isoformat(),
         "environment": {
             "python": platform.python_version(),
-            "cpu": platform.processor() or platform.machine(),
+            "cpu": cpu_name(),
             "cpu_count": os.cpu_count(),
+            "packages": {name: version(name) for name in ("torch", "transformers", "onnx", "onnxruntime", "scikit-learn", "numpy")},
+            "code_version": code_version(),
         },
         "test_segments": len(items),
         "latency_samples": n_lat,
+        "latency_passes": args.latency_passes,
         "deberta_weight": weight,
         "variants": [pt_res, onnx_fp32_res, onnx_int8_res],
-        "phase1_gate": gate,
+        "phase1_gate": phase1_gate(pt_res, onnx_int8_res),
     }
 
     out_path = Path(args.out_file)

@@ -11,6 +11,11 @@
     "Audit Rights",
     "Governing Law"
   ],
+  "contracts": {
+    "train": 357,
+    "val": 76,
+    "test": 77
+  },
   "train": {
     "chunks": 16497,
     "positive_chunks": 1833,

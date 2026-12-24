@@ -288,6 +288,8 @@ def main() -> None:
         "source_dataset": args.dataset,
         "seed": args.seed,
         "target_classes": TARGET_CLASSES,
+        # Contracts per split before negatives are sampled; a contract without a kept segment drops out of "documents" below.
+        "contracts": {"train": len(train_docs), "val": len(val_docs), "test": len(test_docs)},
         "train": summarize_split(train_items),
         "val": summarize_split(val_items),
         "test": summarize_split(test_items),

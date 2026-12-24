@@ -110,7 +110,11 @@
         "Audit Rights": 0.15,
         "Governing Law": 0.325
       }
-    }
+    },
+    "blend_gain_over_tfidf_ci95": [
+      -0.0122,
+      0.0511
+    ]
   },
   "test_full": {
     "blend": {
@@ -193,6 +197,10 @@
         "Audit Rights": 0.575,
         "Governing Law": 0.7
       }
-    }
+    },
+    "blend_gain_over_tfidf_ci95": [
+      0.0189,
+      0.0906
+    ]
   }
 }

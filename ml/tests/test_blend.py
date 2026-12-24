@@ -1,16 +1,22 @@
 from __future__ import annotations
 
+import contextlib
+import io
+import json
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+import blend
 from blend import choose_blend
 from config import TARGET_CLASSES
+from metrics import tune_thresholds
 from predictions import load_probs, save_predictions
 
 N = len(TARGET_CLASSES)
@@ -57,6 +63,42 @@ class ChooseBlendTest(unittest.TestCase):
         weak = np.clip(0.5 + 0.05 * self.labels + rng.normal(0, 0.3, self.labels.shape), 0, 1)
         choice = choose_blend({"random": rng.random(self.labels.shape), "weak": weak}, perfect, self.labels, self.groups)
         self.assertEqual((choice["candidate"], choice["deberta_weight"]), ("weak", 0.0))
+
+
+class ReportTest(unittest.TestCase):
+    """The test split may only be scored: thresholds, model and weight come from validation."""
+
+    def test_changing_the_test_split_changes_no_choice(self):
+        rng = np.random.default_rng(4)
+        val_labels = (rng.random((200, N)) < 0.3).astype(int)
+        val_probs = np.clip(0.25 + 0.3 * val_labels + rng.normal(0, 0.1, val_labels.shape), 0, 1)
+        same, shifted = (self.run_blend(val_labels, val_probs, shift) for shift in (0.0, 0.4))
+        for split in ("test", "test_full"):
+            for name in ("blend", "deberta", "tfidf"):
+                self.assertEqual(same[split][name]["thresholds"], shifted[split][name]["thresholds"])
+                self.assertEqual(same[split][name]["thresholds"], tune_thresholds(val_probs, val_labels))
+        self.assertEqual(same["deberta_weight"], shifted["deberta_weight"])
+        self.assertNotEqual(same["test"]["blend"]["macro_f1"], shifted["test"]["blend"]["macro_f1"])
+
+    def test_report_states_the_gain_over_tfidf(self):
+        labels = (np.random.default_rng(5).random((200, N)) < 0.3).astype(int)
+        report = self.run_blend(labels, np.where(labels, 0.9, 0.1), 0.0)
+        self.assertEqual(report["test"]["blend_gain_over_tfidf_ci95"], [0.0, 0.0])
+
+    def run_blend(self, labels: np.ndarray, probs: np.ndarray, test_shift: float) -> dict:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            items = {s: [{"id": f"{s}{i}", "doc_title": f"{s}{i // 10}", "labels": row.tolist()} for i, row in enumerate(labels)] for s in ("val", "test")}
+            for split, rows in items.items():
+                for suffix in ("", "_full"):
+                    (root / f"{split}{suffix}.jsonl").write_text("\n".join(json.dumps(r) for r in rows), encoding="utf-8")
+            for model in ("deberta", "tfidf"):
+                (root / model).mkdir()
+                save_predictions(root / model, items["val"], probs, items["test"], np.clip(probs + test_shift, 0, 1))
+            argv = ["blend.py", "--data-dir", tmp, "--candidates", str(root / "deberta"), "--tfidf-dir", str(root / "tfidf"), "--out-file", str(root / "r.json")]
+            with mock.patch.object(sys, "argv", argv), contextlib.redirect_stdout(io.StringIO()):
+                blend.main()
+            return json.loads((root / "r.json").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

@@ -16,7 +16,7 @@ TARGET_CLASSES: list[str] = [
 LABEL2ID: dict[str, int] = {name: idx for idx, name in enumerate(TARGET_CLASSES)}
 ID2LABEL: dict[int, str] = {idx: name for idx, name in enumerate(TARGET_CLASSES)}
 
-# Maps CUAD QA category substrings (quoted inside each question string) to our 8 high-risk classes.
+# Maps CUAD QA category substrings (quoted inside each question string) to our 8 classes.
 # Checked case-insensitively against the quoted category name extracted from CUAD's `question` field.
 CUAD_CATEGORY_TO_CLASS: dict[str, str] = {
     "uncapped liability": "Uncapped Liability",
@@ -31,15 +31,4 @@ CUAD_CATEGORY_TO_CLASS: dict[str, str] = {
     "liquidated damages": "Liquidated Damages",
     "audit rights": "Audit Rights",
     "governing law": "Governing Law",
-}
-
-RISK_WEIGHTS: dict[str, int] = {
-    "Uncapped Liability": 28,
-    "Auto-Renewal / Renewal Term": 16,
-    "Termination for Convenience": 14,
-    "Non-Compete / Exclusivity": 20,
-    "IP Ownership Assignment": 22,
-    "Liquidated Damages": 18,
-    "Audit Rights": 10,
-    "Governing Law": 15,
 }
