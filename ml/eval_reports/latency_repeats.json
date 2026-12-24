@@ -1,0 +1,45 @@
+{
+  "unit": "ms per text segment, max 384 tokens",
+  "method": "Median of 3 passes over the same test segments, then percentiles. Kaggle CPU, 4 cores.",
+  "model": "DeBERTa-v3-base selected in blend_report.json",
+  "runs": [
+    {
+      "date": "2026-12-24",
+      "pytorch": {
+        "p50": 181.7,
+        "p95": 357.3,
+        "mean": 211.4
+      },
+      "onnx_fp32": {
+        "p50": 91.4,
+        "p95": 279.2,
+        "mean": 126.0
+      },
+      "onnx_int8": {
+        "p50": 80.5,
+        "p95": 252.9,
+        "mean": 110.0
+      },
+      "int8_p95_reduction_pct": 29.2
+    },
+    {
+      "date": "2026-12-23",
+      "pytorch": {
+        "p50": 280.3,
+        "p95": 581.0,
+        "mean": 335.4
+      },
+      "onnx_fp32": {
+        "p50": 137.0,
+        "p95": 432.5,
+        "mean": 188.0
+      },
+      "onnx_int8": {
+        "p50": 120.6,
+        "p95": 388.0,
+        "mean": 166.4
+      },
+      "int8_p95_reduction_pct": 33.2
+    }
+  ]
+}

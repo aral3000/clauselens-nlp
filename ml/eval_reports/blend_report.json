@@ -1,0 +1,198 @@
+{
+  "model_dir": "ml/artifacts/deberta-all",
+  "deberta_weight": 0.6,
+  "val_cross_fitted_macro_f1": {
+    "ml/artifacts/deberta-r8": {
+      "0.0": 0.7538,
+      "0.1": 0.7623,
+      "0.2": 0.7738,
+      "0.3": 0.7859,
+      "0.4": 0.8006,
+      "0.5": 0.7983,
+      "0.6": 0.7904,
+      "0.7": 0.7917,
+      "0.8": 0.7981,
+      "0.9": 0.8005,
+      "1.0": 0.7937
+    },
+    "ml/artifacts/deberta-all": {
+      "0.0": 0.7538,
+      "0.1": 0.7608,
+      "0.2": 0.7766,
+      "0.3": 0.7711,
+      "0.4": 0.7949,
+      "0.5": 0.7959,
+      "0.6": 0.8159,
+      "0.7": 0.7972,
+      "0.8": 0.7946,
+      "0.9": 0.7786,
+      "1.0": 0.7579
+    }
+  },
+  "test": {
+    "blend": {
+      "macro_f1": 0.7894,
+      "per_class_f1": {
+        "Uncapped Liability": 0.6522,
+        "Auto-Renewal / Renewal Term": 0.8235,
+        "Termination for Convenience": 0.7164,
+        "Non-Compete / Exclusivity": 0.8045,
+        "IP Ownership Assignment": 0.7294,
+        "Liquidated Damages": 0.75,
+        "Audit Rights": 0.8608,
+        "Governing Law": 0.9784
+      },
+      "ci95": [
+        0.7364,
+        0.8398
+      ],
+      "thresholds": {
+        "Uncapped Liability": 0.475,
+        "Auto-Renewal / Renewal Term": 0.6,
+        "Termination for Convenience": 0.675,
+        "Non-Compete / Exclusivity": 0.35,
+        "IP Ownership Assignment": 0.275,
+        "Liquidated Damages": 0.45,
+        "Audit Rights": 0.075,
+        "Governing Law": 0.425
+      }
+    },
+    "deberta": {
+      "macro_f1": 0.7591,
+      "per_class_f1": {
+        "Uncapped Liability": 0.6512,
+        "Auto-Renewal / Renewal Term": 0.7879,
+        "Termination for Convenience": 0.6053,
+        "Non-Compete / Exclusivity": 0.7955,
+        "IP Ownership Assignment": 0.6818,
+        "Liquidated Damages": 0.7097,
+        "Audit Rights": 0.8627,
+        "Governing Law": 0.9784
+      },
+      "ci95": [
+        0.7091,
+        0.8083
+      ],
+      "thresholds": {
+        "Uncapped Liability": 0.65,
+        "Auto-Renewal / Renewal Term": 0.9,
+        "Termination for Convenience": 0.75,
+        "Non-Compete / Exclusivity": 0.425,
+        "IP Ownership Assignment": 0.25,
+        "Liquidated Damages": 0.625,
+        "Audit Rights": 0.1,
+        "Governing Law": 0.15
+      }
+    },
+    "tfidf": {
+      "macro_f1": 0.7683,
+      "per_class_f1": {
+        "Uncapped Liability": 0.6122,
+        "Auto-Renewal / Renewal Term": 0.8169,
+        "Termination for Convenience": 0.7246,
+        "Non-Compete / Exclusivity": 0.7135,
+        "IP Ownership Assignment": 0.7013,
+        "Liquidated Damages": 0.75,
+        "Audit Rights": 0.8571,
+        "Governing Law": 0.971
+      },
+      "ci95": [
+        0.7157,
+        0.817
+      ],
+      "thresholds": {
+        "Uncapped Liability": 0.525,
+        "Auto-Renewal / Renewal Term": 0.425,
+        "Termination for Convenience": 0.525,
+        "Non-Compete / Exclusivity": 0.225,
+        "IP Ownership Assignment": 0.325,
+        "Liquidated Damages": 0.175,
+        "Audit Rights": 0.15,
+        "Governing Law": 0.325
+      }
+    }
+  },
+  "test_full": {
+    "blend": {
+      "macro_f1": 0.6987,
+      "per_class_f1": {
+        "Uncapped Liability": 0.52,
+        "Auto-Renewal / Renewal Term": 0.7778,
+        "Termination for Convenience": 0.6452,
+        "Non-Compete / Exclusivity": 0.6448,
+        "IP Ownership Assignment": 0.6301,
+        "Liquidated Damages": 0.6667,
+        "Audit Rights": 0.7683,
+        "Governing Law": 0.9371
+      },
+      "ci95": [
+        0.6329,
+        0.7657
+      ],
+      "thresholds": {
+        "Uncapped Liability": 0.625,
+        "Auto-Renewal / Renewal Term": 0.675,
+        "Termination for Convenience": 0.825,
+        "Non-Compete / Exclusivity": 0.7,
+        "IP Ownership Assignment": 0.8,
+        "Liquidated Damages": 0.45,
+        "Audit Rights": 0.6,
+        "Governing Law": 0.8
+      }
+    },
+    "deberta": {
+      "macro_f1": 0.6813,
+      "per_class_f1": {
+        "Uncapped Liability": 0.5238,
+        "Auto-Renewal / Renewal Term": 0.697,
+        "Termination for Convenience": 0.5455,
+        "Non-Compete / Exclusivity": 0.6667,
+        "IP Ownership Assignment": 0.6753,
+        "Liquidated Damages": 0.6667,
+        "Audit Rights": 0.7374,
+        "Governing Law": 0.9379
+      },
+      "ci95": [
+        0.613,
+        0.7433
+      ],
+      "thresholds": {
+        "Uncapped Liability": 0.85,
+        "Auto-Renewal / Renewal Term": 0.95,
+        "Termination for Convenience": 0.875,
+        "Non-Compete / Exclusivity": 0.925,
+        "IP Ownership Assignment": 0.925,
+        "Liquidated Damages": 0.65,
+        "Audit Rights": 0.35,
+        "Governing Law": 0.875
+      }
+    },
+    "tfidf": {
+      "macro_f1": 0.6446,
+      "per_class_f1": {
+        "Uncapped Liability": 0.3684,
+        "Auto-Renewal / Renewal Term": 0.725,
+        "Termination for Convenience": 0.6098,
+        "Non-Compete / Exclusivity": 0.5109,
+        "IP Ownership Assignment": 0.5926,
+        "Liquidated Damages": 0.7059,
+        "Audit Rights": 0.7342,
+        "Governing Law": 0.9103
+      },
+      "ci95": [
+        0.5788,
+        0.7102
+      ],
+      "thresholds": {
+        "Uncapped Liability": 0.95,
+        "Auto-Renewal / Renewal Term": 0.425,
+        "Termination for Convenience": 0.625,
+        "Non-Compete / Exclusivity": 0.6,
+        "IP Ownership Assignment": 0.55,
+        "Liquidated Damages": 0.55,
+        "Audit Rights": 0.575,
+        "Governing Law": 0.7
+      }
+    }
+  }
+}

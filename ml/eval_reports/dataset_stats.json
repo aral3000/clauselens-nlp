@@ -1,0 +1,94 @@
+{
+  "source_dataset": "theatticusproject/cuad",
+  "seed": 42,
+  "target_classes": [
+    "Uncapped Liability",
+    "Auto-Renewal / Renewal Term",
+    "Termination for Convenience",
+    "Non-Compete / Exclusivity",
+    "IP Ownership Assignment",
+    "Liquidated Damages",
+    "Audit Rights",
+    "Governing Law"
+  ],
+  "train": {
+    "chunks": 16497,
+    "positive_chunks": 1833,
+    "negative_chunks": 14664,
+    "documents": 353,
+    "class_counts": {
+      "Uncapped Liability": 116,
+      "Auto-Renewal / Renewal Term": 164,
+      "Termination for Convenience": 164,
+      "Non-Compete / Exclusivity": 454,
+      "IP Ownership Assignment": 200,
+      "Liquidated Damages": 81,
+      "Audit Rights": 368,
+      "Governing Law": 323
+    }
+  },
+  "val": {
+    "chunks": 1970,
+    "positive_chunks": 394,
+    "negative_chunks": 1576,
+    "documents": 75,
+    "class_counts": {
+      "Uncapped Liability": 25,
+      "Auto-Renewal / Renewal Term": 35,
+      "Termination for Convenience": 36,
+      "Non-Compete / Exclusivity": 98,
+      "IP Ownership Assignment": 44,
+      "Liquidated Damages": 17,
+      "Audit Rights": 78,
+      "Governing Law": 70
+    }
+  },
+  "test": {
+    "chunks": 2060,
+    "positive_chunks": 412,
+    "negative_chunks": 1648,
+    "documents": 76,
+    "class_counts": {
+      "Uncapped Liability": 28,
+      "Auto-Renewal / Renewal Term": 37,
+      "Termination for Convenience": 38,
+      "Non-Compete / Exclusivity": 98,
+      "IP Ownership Assignment": 46,
+      "Liquidated Damages": 19,
+      "Audit Rights": 80,
+      "Governing Law": 70
+    }
+  },
+  "val_full": {
+    "chunks": 8730,
+    "positive_chunks": 394,
+    "negative_chunks": 8336,
+    "documents": 76,
+    "class_counts": {
+      "Uncapped Liability": 25,
+      "Auto-Renewal / Renewal Term": 35,
+      "Termination for Convenience": 36,
+      "Non-Compete / Exclusivity": 98,
+      "IP Ownership Assignment": 44,
+      "Liquidated Damages": 17,
+      "Audit Rights": 78,
+      "Governing Law": 70
+    }
+  },
+  "test_full": {
+    "chunks": 10141,
+    "positive_chunks": 412,
+    "negative_chunks": 9729,
+    "documents": 77,
+    "class_counts": {
+      "Uncapped Liability": 28,
+      "Auto-Renewal / Renewal Term": 37,
+      "Termination for Convenience": 38,
+      "Non-Compete / Exclusivity": 98,
+      "IP Ownership Assignment": 46,
+      "Liquidated Damages": 19,
+      "Audit Rights": 80,
+      "Governing Law": 70
+    }
+  }
+}

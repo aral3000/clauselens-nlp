@@ -1,0 +1,84 @@
+{
+  "evaluated_at": "2026-12-23T17:40:13.635932+00:00",
+  "environment": {
+    "python": "3.13.16",
+    "cpu": "x86_64",
+    "cpu_count": 4
+  },
+  "test_segments": 2060,
+  "latency_samples": 100,
+  "deberta_weight": 1.0,
+  "variants": [
+    {
+      "model_variant": "deberta-v3",
+      "precision": "PYTORCH_FP32",
+      "macro_f1": 0.7795,
+      "per_class_f1": {
+        "Uncapped Liability": 0.5217,
+        "Auto-Renewal / Renewal Term": 0.8406,
+        "Termination for Convenience": 0.75,
+        "Non-Compete / Exclusivity": 0.8235,
+        "IP Ownership Assignment": 0.766,
+        "Liquidated Damages": 0.7429,
+        "Audit Rights": 0.8199,
+        "Governing Law": 0.9718
+      },
+      "p50_ms": 78.97,
+      "p95_ms": 155.19,
+      "p99_ms": 192.62,
+      "mean_ms": 95.32,
+      "model_size_mb": 283.36,
+      "peak_ram_rss_mb": 1437.61
+    },
+    {
+      "model_variant": "deberta-v3",
+      "precision": "ONNX_FP32",
+      "macro_f1": 0.7795,
+      "per_class_f1": {
+        "Uncapped Liability": 0.5217,
+        "Auto-Renewal / Renewal Term": 0.8406,
+        "Termination for Convenience": 0.75,
+        "Non-Compete / Exclusivity": 0.8235,
+        "IP Ownership Assignment": 0.766,
+        "Liquidated Damages": 0.7429,
+        "Audit Rights": 0.8199,
+        "Governing Law": 0.9718
+      },
+      "p50_ms": 38.64,
+      "p95_ms": 112.24,
+      "p99_ms": 154.42,
+      "mean_ms": 52.02,
+      "model_size_mb": 284.24,
+      "peak_ram_rss_mb": 2046.33
+    },
+    {
+      "model_variant": "deberta-v3",
+      "precision": "ONNX_INT8",
+      "macro_f1": 0.7735,
+      "per_class_f1": {
+        "Uncapped Liability": 0.5,
+        "Auto-Renewal / Renewal Term": 0.8235,
+        "Termination for Convenience": 0.75,
+        "Non-Compete / Exclusivity": 0.8298,
+        "IP Ownership Assignment": 0.7872,
+        "Liquidated Damages": 0.7059,
+        "Audit Rights": 0.8199,
+        "Governing Law": 0.9718
+      },
+      "p50_ms": 36.55,
+      "p95_ms": 110.74,
+      "p99_ms": 145.87,
+      "mean_ms": 49.58,
+      "model_size_mb": 108.52,
+      "peak_ram_rss_mb": 1907.59
+    }
+  ],
+  "phase1_gate": {
+    "macro_f1_min_0_80": false,
+    "latency_reduction_pct": 28.64,
+    "latency_reduction_min_40pct": false,
+    "f1_drop_pp": 0.6,
+    "f1_drop_max_1_5pp": true,
+    "all_passed": false
+  }
+}
