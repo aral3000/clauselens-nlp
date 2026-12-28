@@ -11,7 +11,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from config import TARGET_CLASSES
-from export_web import export_model
+from export_web import DEMO_CLASSES, export_model, most_frequent_terms
 from tfidf_model import build_model
 
 
@@ -24,6 +24,7 @@ class ExportWebTest(unittest.TestCase):
                 labels.append([int(c == k) for k in range(len(TARGET_CLASSES))])
         model = build_model().fit(texts, labels)
         cutoffs = {name: 0.5 for name in TARGET_CLASSES}
+        kept = [TARGET_CLASSES.index(name) for name in DEMO_CLASSES]
 
         with tempfile.TemporaryDirectory() as tmp:
             export_model(model, cutoffs, Path(tmp))
@@ -33,8 +34,8 @@ class ExportWebTest(unittest.TestCase):
 
         n = meta["terms"]
         idf = np.frombuffer(raw, dtype="<f4", count=n)
-        coef = np.frombuffer(raw, dtype="<i2", offset=4 * n).reshape(len(TARGET_CLASSES), n)
-        self.assertEqual(meta["classes"], TARGET_CLASSES)
+        coef = np.frombuffer(raw, dtype="<i2", offset=4 * n).reshape(len(DEMO_CLASSES), n)
+        self.assertEqual(meta["classes"], DEMO_CLASSES)
         self.assertEqual(terms, sorted(model[0].vocabulary_, key=model[0].vocabulary_.get))
 
         counts = np.zeros(n)
@@ -43,8 +44,13 @@ class ExportWebTest(unittest.TestCase):
         x = counts * idf
         x /= np.linalg.norm(x)
         logits = (coef * np.array(meta["scale"])[:, None]) @ x + np.array(meta["intercept"])
-        expected = model.predict_proba(["keyword3 clause wording"])[0]
+        expected = model.predict_proba(["keyword3 clause wording"])[0][kept]
         np.testing.assert_allclose(1 / (1 + np.exp(-logits)), expected, atol=1e-3)
+
+    def test_terms_with_equal_counts_are_chosen_alphabetically(self):
+        texts = ["zebra apple mango", "mango zebra apple", "apple"]
+        self.assertEqual(most_frequent_terms(texts, 2), ["apple", "mango"])
+        self.assertEqual(most_frequent_terms(texts[::-1], 2), ["apple", "mango"])
 
 
 if __name__ == "__main__":

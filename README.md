@@ -4,7 +4,7 @@
 
 An experiment that finds 8 types of contract clauses, trained on the public [CUAD](https://www.atticusprojectai.org/cuad) dataset. It combines a fine-tuned DeBERTa-v3 model with a TF-IDF model, then compresses DeBERTa to INT8 to make it smaller and faster on a CPU.
 
-**Status:** the model came close to its accuracy target but missed two of its three goals, so the full application planned around it has not been built. The working code is in `ml/`. The demo in `site/` runs the light TF-IDF model only. The `backend/`, `frontend/` and `deploy/` folders are empty placeholders.
+**Status:** the model came close to its accuracy target but missed two of its three goals, so the full application planned around it has not been built. The working code is in `ml/`. The demo in `site/` runs the light TF-IDF model only.
 
 > **Disclaimer:** This is a learning project, not legal advice.
 
@@ -16,7 +16,7 @@ The 510 contracts were split 357 / 76 / 77 into train, validation and test, and 
 | :--- | :--- | :--- |
 | Macro F1 of at least 0.80 | 0.789 (95% interval 0.736 to 0.840) | No |
 | INT8 loses at most 1.5 points of F1 | 0.8 or 1.4 points, depending on the CPU | Yes |
-| INT8 lowers p95 latency by at least 40% | 32% compared with PyTorch | No |
+| INT8 lowers p95 latency by at least 40% | 0.3% to 33% in four measurements | No |
 
 ### Accuracy
 
@@ -47,9 +47,18 @@ F1 of the combined model per clause type, on the sampled test set:
 
 ### The model in the demo
 
-The demo uses the TF-IDF model with 50,000 terms instead of 200,000. On whole validation contracts it scored the same within noise, and the download is about 1 MB. Its Macro F1 is 0.752 on the sampled test set and 0.648 on all segments. It is weak on Uncapped Liability (0.36) and Non-Compete / Exclusivity (0.50) on all segments, and the page warns about both. Per-class scores are in `ml/eval_reports/web_model_report.json`.
+The demo uses the TF-IDF model with 50,000 terms instead of 200,000. On whole validation contracts it scored the same within noise, and the download is about 1 MB.
 
-`site/clauselens.js` repeats the scikit-learn steps in JavaScript. On all 10,141 test segments its decisions were identical to the Python model.
+**Uncapped Liability is left out of the demo.** The model missed plain sentences such as "The Contractor's liability under this Agreement is unlimited" and sometimes flagged liability caps instead. On all test segments its F1 for this type was only 0.36.
+
+| Demo model | Macro F1, sampled segments | Macro F1, all segments |
+| :--- | ---: | ---: |
+| All 8 clause types | 0.752 | 0.651 |
+| The 7 types in the demo | 0.779 | 0.692 |
+
+The combined model scores 0.724 on the same 7 types over all segments. The goals above were set for 8 types, so the 7-type scores do not count towards them.
+
+`site/clauselens.js` repeats the scikit-learn steps in JavaScript. On all 10,141 test segments its decisions were identical to the Python model; `tests/full-parity.mjs` repeats this check. Pasted text also gets a rule for line breaks inside a paragraph. Only 1 of the 77 test contracts has such a break, so there is no real test score for that part.
 
 ### Size and speed
 
@@ -61,7 +70,16 @@ INT8 reduced the DeBERTa model from 738 MB to 329 MB. Time per text segment for 
 | ONNX Runtime | 215 ms | 515 ms |
 | ONNX Runtime INT8 | 193 ms | 449 ms |
 
-Most of the speed gain comes from ONNX Runtime, which lowers p95 by 23%. INT8 takes a further 13% off that, so its main benefit is the smaller file. Two earlier measurements, in `latency_repeats.json`, gave a total reduction of 29% and 33%.
+In this run ONNX Runtime lowered p95 by 23%, and INT8 took a further 13% off that. **The speed gain is not stable.** All four measurements of p95:
+
+| Run | PyTorch | ONNX Runtime INT8 | Reduction |
+| :--- | ---: | ---: | ---: |
+| 23 December 2026, one pass (`benchmark_summary_2026-12-23.json`) | 380 ms | 379 ms | 0.3% |
+| 23 December 2026, 3 passes (`latency_repeats.json`) | 581 ms | 388 ms | 33% |
+| 24 December 2026, 3 passes (`latency_repeats.json`) | 357 ms | 253 ms | 29% |
+| 24 December 2026, 3 passes (`benchmark_summary.json`) | 665 ms | 449 ms | 32% |
+
+In the first run INT8 was even slower than ONNX Runtime without INT8 (379 ms against 290 ms). Compared with ONNX Runtime alone, the smaller file is the only gain from INT8 that showed up every time.
 
 INT8 also costs some accuracy, and the cost changes with the CPU:
 
@@ -95,6 +113,8 @@ The recorded results are in `ml/eval_reports/`. The benchmark reports from 24 De
 - Some clause types have few test examples, so the intervals are wide.
 - The same test set was used to report several experiments, so the scores may be slightly optimistic.
 - The thresholds were chosen on a small validation set (76 contracts).
+- The models look at wording more than meaning. The demo marks "shall not automatically renew" as a renewal clause and "no right to audit" as audit rights.
+- There is no saved validation record for some settings: the TF-IDF regularisation (`C=20`), the 8 to 1 negative ratio and the INT8 recipe.
 - Near-identical clauses shared between different contracts were not checked.
 - CUAD contains English commercial contracts. Other languages and contract types were not tested.
 
@@ -115,10 +135,11 @@ python ml/prepare_cuad.py --out-dir ml/data/processed --max-neg-ratio 8
 python ml/prepare_cuad.py --out-dir ml/data/processed_all --max-neg-ratio 0
 python ml/tfidf_model.py
 python ml/export_web.py
+node tests/full-parity.mjs
 ```
 
 The full run, including DeBERTa, uses a Kaggle T4 GPU: `ml/kaggle_phase1.py`.
 
 ## Data
 
-CUAD v1 by The Atticus Project, licensed under CC BY 4.0. The data and the DeBERTa weights are not stored in this repository. `site/` holds the small TF-IDF model and one sample contract, split into segments and with addresses and signatures removed.
+[CUAD v1](https://www.atticusprojectai.org/cuad) by The Atticus Project, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). I changed it by splitting contracts into segments and grouping its categories into 8 clause types. The data and the DeBERTa weights are not stored in this repository. `site/` holds the small TF-IDF model and one sample contract, split into segments and with addresses and signatures removed.

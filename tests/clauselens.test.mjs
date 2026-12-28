@@ -16,6 +16,7 @@ const [meta, vocab, weights, sample, expected] = await Promise.all([
     json("./expected-probabilities.json"),
 ]);
 const model = createModel(meta, vocab, weights.buffer.slice(weights.byteOffset, weights.byteOffset + weights.byteLength));
+const analyzeText = (m, text) => analyze(m, text).segments;
 const sampleText = sample.segments.map((s) => s.text).join("\n\n");
 
 test("tokenize matches scikit-learn: lowercase words of two or more characters", () => {
@@ -31,29 +32,66 @@ test("browser probabilities match the Python model on every sample segment", () 
     });
 });
 
-test("splitting the sample contract gives back its original segments", () => {
-    assert.deepEqual(splitContract(sampleText).map((s) => s.text), sample.segments.map((s) => s.text));
+const pieces = (text) => splitContract(text).segments.map((s) => s.text);
+const CLAUSES = [
+    "Either party may terminate this Agreement at any time without cause upon thirty (30) days prior written notice to the other party.",
+    "This Agreement shall be governed by and construed in accordance with the laws of the State of New York, without regard to conflicts.",
+    "The Supplier shall deliver the goods to the address named in the order within ten business days after it accepts the order in writing.",
+];
+const wrap = (text, width) => text.split(" ").reduce((lines, word) => {
+    const last = lines.at(-1);
+    if (last && `${last} ${word}`.length <= width) lines[lines.length - 1] = `${last} ${word}`;
+    else lines.push(word);
+    return lines;
+}, []).join("\n");
+
+test("splitting the sample contract gives back its original segments and their positions", () => {
+    const { segments, skipped } = splitContract(sampleText);
+    assert.deepEqual(segments.map((s) => s.text), sample.segments.map((s) => s.text));
+    assert.equal(skipped, 0);
+    for (const { text, from, to } of segments) assert.equal(sampleText.slice(from, to), text);
 });
 
 test("long paragraphs are cut at a sentence end and stay under 1,200 characters", () => {
-    const parts = splitContract("This sentence is filler for a long paragraph. ".repeat(80));
+    const parts = pieces("This sentence is filler for a long paragraph. ".repeat(80));
     assert.ok(parts.length > 1);
-    assert.ok(parts.every((p) => p.text.length <= 1200 && p.text.endsWith(".")));
+    assert.ok(parts.every((p) => p.length <= 1200 && p.endsWith(".")));
 });
 
 test("text pasted from Word, one paragraph per line, is split per paragraph", () => {
-    const paragraph = "The supplier shall keep complete records and shall make them available for inspection on request by the customer at any time.";
-    assert.equal(splitContract([paragraph, paragraph, paragraph].join("\n")).length, 3);
+    assert.deepEqual(pieces(CLAUSES.join("\n")), CLAUSES);
 });
 
-test("lines wrapped by a PDF stay together", () => {
-    const wrapped = "The supplier shall keep complete records and shall make\nthem available for inspection on request by the\ncustomer at any time during the term.";
-    assert.equal(splitContract(wrapped).length, 1);
+test("one blank line elsewhere does not change how the other lines are split", () => {
+    const closing = "Signed by the parties through their authorized representatives on the date first written above.";
+    assert.deepEqual(pieces(`${CLAUSES.join("\n")}\n\n${closing}`), [...CLAUSES, closing]);
+});
+
+test("lines wrapped by a PDF stay together at any width", () => {
+    const paragraph = `${CLAUSES[0]} ${CLAUSES[2]} ${CLAUSES[1]}`;
+    for (const width of [60, 80, 125, 160]) assert.equal(pieces(wrap(paragraph, width)).length, 1, `width ${width}`);
+});
+
+test("wrapped paragraphs without blank lines are split where a paragraph ends", () => {
+    const text = CLAUSES.map((clause) => wrap(clause, 80)).join("\n");
+    assert.equal(pieces(text).length, 3);
+});
+
+test("a short clause on its own is read, and short pieces in a longer text are counted", () => {
+    assert.deepEqual(pieces("Governed by New York law."), ["Governed by New York law."]);
+    const { segments, skipped } = splitContract(`GOVERNING LAW\n\n${CLAUSES[1]}`);
+    assert.equal(segments.length, 1);
+    assert.equal(skipped, 1);
+});
+
+test("the demo leaves out Uncapped Liability, which the model often gets backwards", () => {
+    assert.equal(meta.classes.length, 7);
+    assert.ok(!meta.classes.includes("Uncapped Liability"));
 });
 
 test("a finding points at real words in the text", () => {
     const text = "This Agreement shall be governed by and construed in accordance with the laws of the State of New York.";
-    const [segment] = analyze(model, text);
+    const [segment] = analyzeText(model, text);
     const finding = segment.findings.find((f) => f.type === "Governing Law");
     assert.ok(finding, "Governing Law not found");
     assert.ok(finding.words.length > 0);
@@ -62,7 +100,7 @@ test("a finding points at real words in the text", () => {
 });
 
 test("text without any clause gives no finding, and empty text gives no segment", () => {
-    const [segment] = analyze(model, "The weather was pleasant this morning and we walked to the market to buy fresh bread and fruit.");
+    const [segment] = analyzeText(model, "The weather was pleasant this morning and we walked to the market to buy fresh bread and fruit.");
     assert.deepEqual(segment.findings, []);
-    assert.deepEqual(analyze(model, "  \n "), []);
+    assert.deepEqual(analyzeText(model, "  \n "), []);
 });

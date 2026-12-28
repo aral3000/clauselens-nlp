@@ -4,14 +4,16 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ClauseLens: contract clause finder | M. Athallah Rafif Aldera</title>
-    <meta name="description" content="Paste an English contract and see 8 types of key clauses marked in seconds. A machine learning demo that runs in your browser.">
+    <meta name="description" content="Paste an English contract and see 7 types of key clauses marked in seconds. A machine learning demo that runs in your browser.">
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://clauselens-nlp.vercel.app/">
     <meta property="og:title" content="ClauseLens: contract clause finder">
-    <meta property="og:description" content="Paste an English contract and see 8 types of key clauses marked in seconds. A machine learning demo that runs in your browser.">
+    <meta property="og:description" content="Paste an English contract and see 7 types of key clauses marked in seconds. A machine learning demo that runs in your browser.">
     <meta property="og:image" content="https://clauselens-nlp.vercel.app/preview.png">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="theme-color" content="#191939">
+    <!-- connect-src 'self' lets the browser enforce the promise that pasted text goes nowhere else. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com">
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23191939'/%3E%3Cpath d='M9 10h14M9 16h14M9 22h8' stroke='%23F0DF98' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -23,6 +25,9 @@
 
         .intro { padding: calc(var(--nav-height) + clamp(2.25rem, 5vw, 3.75rem)) 0 clamp(1.75rem, 3vw, 2.5rem); }
         .intro .section-lead { max-width: 62ch; }
+
+        .byline { max-width: 62ch; margin-top: 1rem; font-size: 0.95rem; }
+        .byline a { color: var(--accent-on-dark); text-decoration: underline; text-underline-offset: 3px; }
 
         .block { padding: clamp(2.5rem, 5vw, 4rem) 0; }
         .block h2 { font-size: clamp(1.5rem, 2.6vw, 2.1rem); letter-spacing: -0.02em; line-height: 1.2; margin-bottom: 0.6rem; }
@@ -48,6 +53,9 @@
         .segments { list-style: none; }
         .segments li { padding: 1.15rem 1.25rem; margin-bottom: 0.9rem; border: 1px solid var(--border-dark); border-radius: 14px; background: var(--bg-dark-card); }
         .segments h3 { font-size: 1.05rem; line-height: 1.4; }
+        .segments .where { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.25rem 1rem; font-size: 0.84rem; color: var(--text-on-dark-muted); }
+        .segments .where button { min-height: 32px; padding: 0 0.2rem; border: 0; background: none; color: var(--accent-on-dark); font-size: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+        .results.stale .filters, .results.stale .segments { opacity: 0.45; }
         .segments .meaning { font-size: 0.92rem; color: var(--text-on-dark-muted); }
         .segments .warn { margin-top: 0.35rem; font-size: 0.88rem; color: var(--wait); }
         .segments .warn.false { color: var(--bad); }
@@ -66,13 +74,13 @@
         .two li { margin-bottom: 0.6rem; }
 
         .foot { background: #0E1024; border-top: 1px solid var(--border-dark); padding: 2rem 0; font-size: 0.9rem; color: var(--text-on-dark-muted); }
-        .foot a { color: var(--accent-on-dark); }
+        .foot a { color: var(--accent-on-dark); text-decoration: underline; text-underline-offset: 3px; }
         .foot p + p { margin-top: 0.6rem; }
 
         @media (max-width: 860px) {
             .two, .demo .container { grid-template-columns: minmax(0, 1fr); }
             .input { position: static; }
-            .input textarea { height: 200px; font-size: 1rem; }
+            .input textarea { height: 150px; font-size: 1rem; }
         }
         @media (max-width: 560px) {
             .segments li { padding: 1rem; }
@@ -95,7 +103,8 @@
             <div class="container">
                 <p class="section-eyebrow">Machine learning demo</p>
                 <h1 class="section-headline">Find the key clauses in a contract</h1>
-                <p class="section-lead">Paste an English contract. ClauseLens marks 8 types of clauses worth reading closely before signing, such as renewal, non-compete and liability, and shows the words behind each result. It runs in your browser, so your text is not sent anywhere.</p>
+                <p class="section-lead">Paste an English contract. ClauseLens marks 7 types of clauses worth reading closely before signing, such as renewal, termination and audit rights, and shows the words behind each result. It runs in your browser, so your text is not sent anywhere.</p>
+                <p class="byline">I prepared the data, trained and tested the models, and built this page. Python, scikit-learn, PyTorch, JavaScript. <a href="#built">How I built it</a></p>
             </div>
         </section>
 
@@ -112,8 +121,10 @@
                 </form>
                 <div class="results" id="results">
                     <h2>Clauses found</h2>
-                    <p class="summary" id="summary" role="status">Loading the model and a sample contract...</p>
-                    <p class="check" id="check"></p>
+                    <div role="status">
+                        <p class="summary" id="summary">Loading the model and a sample contract...</p>
+                        <p class="check" id="check"></p>
+                    </div>
                     <div class="filters" role="group" aria-label="Clause type to show" id="filters"></div>
                     <ol class="segments" id="segments"></ol>
                     <noscript><p>The demo needs JavaScript. The rest of the page does not.</p></noscript>
@@ -121,14 +132,14 @@
             </div>
         </section>
 
-        <section class="chapter-dark block">
+        <section class="chapter-dark block" id="built">
             <div class="container two">
                 <div>
                     <h2>How I built it</h2>
                     <ul>
                         <li>Trained on CUAD, 510 public contracts labelled by people. 77 of them were kept apart for testing.</li>
                         <li>Built two models: a light one (TF-IDF with logistic regression), and a larger one that adds a fine-tuned DeBERTa-v3.</li>
-                        <li>This page uses the light model, a download of about 1 MB. DeBERTa is 329 MB even after compression, too heavy for a web page.</li>
+                        <li>This page uses the light model, a download of about 1 MB. DeBERTa is 738 MB, or 329 MB compressed, too heavy for a web page.</li>
                         <li>Rewrote the light model in JavaScript and compared it with the Python version on 10,141 test segments. Every decision was the same.</li>
                     </ul>
                 </div>
@@ -136,7 +147,9 @@
                     <h2>Limits</h2>
                     <ul>
                         <li>It misses clauses and raises false alarms, so it cannot replace reading the contract.</li>
-                        <li>It is weakest on uncapped liability and non-compete. Results of those types carry a warning.</li>
+                        <li>It looks at words, not meaning. "Shall not automatically renew" is still marked as a renewal clause.</li>
+                        <li>I removed an eighth type, uncapped liability. The model missed "liability is unlimited" and sometimes marked liability caps instead.</li>
+                        <li>It is weakest on non-compete clauses. Those results carry a warning.</li>
                         <li>Only English commercial contracts were tested.</li>
                         <li>I used the same test set for several experiments, so the scores may be slightly optimistic.</li>
                     </ul>
@@ -149,20 +162,19 @@
                 <h2>How accurate it is</h2>
                 <p>F1 combines how many clauses were found with how many results were right; 1.00 is perfect. These scores cover every segment of the 77 test contracts.</p>
                 <table class="scores">
-                    <thead><tr><th scope="col">Clause type</th><th scope="col">This demo</th><th scope="col">With DeBERTa</th></tr></thead>
+                    <thead><tr><th scope="col">Clause type</th><th scope="col">This demo</th><th scope="col">Larger model, 738 MB</th></tr></thead>
                     <tbody>
-                        <tr><th scope="row">Governing Law</th><td>0.91</td><td>0.94</td></tr>
+                        <tr><th scope="row">Governing Law</th><td>0.92</td><td>0.94</td></tr>
                         <tr><th scope="row">Auto-Renewal / Renewal Term</th><td>0.75</td><td>0.78</td></tr>
-                        <tr><th scope="row">Audit Rights</th><td>0.72</td><td>0.77</td></tr>
+                        <tr><th scope="row">Audit Rights</th><td>0.73</td><td>0.77</td></tr>
                         <tr><th scope="row">Liquidated Damages</th><td>0.70</td><td>0.67</td></tr>
                         <tr><th scope="row">Termination for Convenience</th><td>0.65</td><td>0.65</td></tr>
                         <tr><th scope="row">IP Ownership Assignment</th><td>0.59</td><td>0.63</td></tr>
-                        <tr><th scope="row">Non-Compete / Exclusivity</th><td>0.50</td><td>0.64</td></tr>
-                        <tr><th scope="row">Uncapped Liability</th><td>0.36</td><td>0.52</td></tr>
+                        <tr><th scope="row">Non-Compete / Exclusivity</th><td>0.51</td><td>0.64</td></tr>
                     </tbody>
-                    <tfoot><tr><th scope="row">Average (Macro F1)</th><td>0.65</td><td>0.70</td></tr></tfoot>
+                    <tfoot><tr><th scope="row">Average of these 7 (Macro F1)</th><td>0.69</td><td>0.72</td></tr></tfoot>
                 </table>
-                <p style="margin-top: 1.5rem">On a smaller sampled test set, with 4 segments without a clause for every one that has one, the averages are 0.75 and 0.79. My target there was 0.80, so the larger model just missed it.</p>
+                <p style="margin-top: 1.5rem">With uncapped liability included, the averages drop to 0.65 and 0.70. My target was 0.80 over all 8 types on a smaller, easier test set. The larger model reached 0.79 there and this one 0.75, so both missed it.</p>
                 <p><a href="https://github.com/aral3000/clauselens-nlp" target="_blank" rel="noopener noreferrer" style="color: var(--accent-on-light); font-weight: 700; text-decoration: underline; text-underline-offset: 3px;">Code and full results on GitHub</a></p>
             </div>
         </section>
