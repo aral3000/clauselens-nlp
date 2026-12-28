@@ -94,7 +94,7 @@ function render(model, { segments, skipped }, labels) {
     } else {
         $("check").textContent = [
             results.length && missing.length ? `Nothing found for: ${missing.join(", ")}. The model can miss clauses, so this does not prove they are absent.` : "",
-            skipped ? `${plural(skipped, "piece")} under 40 characters, such as headings, ${skipped === 1 ? "was" : "were"} skipped.` : "",
+            skipped ? `${plural(skipped, "piece")} under 40 characters, such as headings or very short clauses, ${skipped === 1 ? "was" : "were"} skipped.` : "",
         ].filter(Boolean).join(" ");
     }
 

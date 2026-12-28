@@ -70,14 +70,14 @@ INT8 reduced the DeBERTa model from 738 MB to 329 MB. Time per text segment for 
 | ONNX Runtime | 215 ms | 515 ms |
 | ONNX Runtime INT8 | 193 ms | 449 ms |
 
-In this run ONNX Runtime lowered p95 by 23%, and INT8 took a further 13% off that. **The speed gain is not stable.** All four measurements of p95:
+In this run ONNX Runtime lowered p95 by 23%, and INT8 took a further 13% off that. **The speed gain is not stable.** All four measurements of p95. They were not timed in exactly the same way, so compare the reductions, not the milliseconds:
 
-| Run | PyTorch | ONNX Runtime INT8 | Reduction |
-| :--- | ---: | ---: | ---: |
-| 23 December 2026, one pass (`benchmark_summary_2026-12-23.json`) | 380 ms | 379 ms | 0.3% |
-| 23 December 2026, 3 passes (`latency_repeats.json`) | 581 ms | 388 ms | 33% |
-| 24 December 2026, 3 passes (`latency_repeats.json`) | 357 ms | 253 ms | 29% |
-| 24 December 2026, 3 passes (`benchmark_summary.json`) | 665 ms | 449 ms | 32% |
+| Run | Also timed | PyTorch | ONNX Runtime INT8 | Reduction |
+| :--- | :--- | ---: | ---: | ---: |
+| 23 December 2026, one pass (`benchmark_summary_2026-12-23.json`) | TF-IDF | 380 ms | 379 ms | 0.3% |
+| 23 December 2026, 3 passes (`latency_repeats.json`) | nothing | 581 ms | 388 ms | 33% |
+| 24 December 2026, 3 passes (`latency_repeats.json`) | tokenization | 357 ms | 253 ms | 29% |
+| 24 December 2026, 3 passes (`benchmark_summary.json`) | nothing | 665 ms | 449 ms | 32% |
 
 In the first run INT8 was even slower than ONNX Runtime without INT8 (379 ms against 290 ms). Compared with ONNX Runtime alone, the smaller file is the only gain from INT8 that showed up every time.
 
@@ -114,7 +114,8 @@ The recorded results are in `ml/eval_reports/`. The benchmark reports from 24 De
 - The same test set was used to report several experiments, so the scores may be slightly optimistic.
 - The thresholds were chosen on a small validation set (76 contracts).
 - The models look at wording more than meaning. The demo marks "shall not automatically renew" as a renewal clause and "no right to audit" as audit rights.
-- There is no saved validation record for some settings: the TF-IDF regularisation (`C=20`), the 8 to 1 negative ratio and the INT8 recipe.
+- The demo misses many clauses. On all test segments it found 25 of 46 for IP Ownership Assignment and 42 of 98 for Non-Compete / Exclusivity.
+- There is no saved validation record for some settings: the TF-IDF regularisation (`C=20`), the 8 to 1 negative ratio, the INT8 recipe and the choice of 50,000 terms for the demo.
 - Near-identical clauses shared between different contracts were not checked.
 - CUAD contains English commercial contracts. Other languages and contract types were not tested.
 
