@@ -2,7 +2,7 @@
 
 An experiment that finds 8 types of contract clauses, trained on the public [CUAD](https://www.atticusprojectai.org/cuad) dataset. It combines a fine-tuned DeBERTa-v3 model with a TF-IDF model, then compresses DeBERTa to INT8 to make it smaller and faster on a CPU.
 
-**Status:** the model came close to its accuracy target but missed two of its three goals, so the application planned around it has not been built. The working code is in `ml/`. The `backend/`, `frontend/` and `deploy/` folders are empty placeholders.
+**Status:** the model came close to its accuracy target but missed two of its three goals, so the application planned around it has not been built. The working code is in `ml/`. A static page in `site/` shows the model's saved predictions on one test contract. The `backend/`, `frontend/` and `deploy/` folders are empty placeholders.
 
 > **Disclaimer:** This is a learning project, not legal advice.
 

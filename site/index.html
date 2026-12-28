@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ClauseLens NLP (Experiment) | M. Athallah Rafif Aldera</title>
+    <meta name="description" content="An NLP experiment that finds 8 types of contract clauses. See the model's saved predictions on one real contract, including its mistakes.">
+    <meta name="theme-color" content="#191939">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23191939'/%3E%3Cpath d='M9 10h14M9 16h14M9 22h8' stroke='%23F0DF98' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+    <style>
+        :root { --ok: #86E3B0; --bad: #FFA3A3; --wait: #F2C078; }
+        .navbar .btn-nav-outline { display: inline-block; }
+
+        .intro { padding: calc(var(--nav-height) + clamp(3rem, 7vw, 5.5rem)) 0 clamp(2.5rem, 5vw, 4rem); }
+        .intro .section-eyebrow { color: var(--accent-on-dark); }
+        .intro .section-lead { max-width: 62ch; color: var(--text-on-dark-muted); }
+        .notice { max-width: 62ch; margin-top: 1.25rem; color: var(--text-on-dark); }
+        .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.75rem; }
+
+        .block { padding: clamp(2.5rem, 5vw, 4rem) 0; }
+        .block h2 { font-size: clamp(1.5rem, 2.6vw, 2.1rem); letter-spacing: -0.02em; line-height: 1.2; margin-bottom: 0.6rem; }
+        .block > .container > p { max-width: 65ch; }
+        .block > .container > p + p { margin-top: 0.8rem; }
+        .on-dark-muted { color: var(--text-on-dark-muted); }
+
+        .filters { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 1.5rem 0 1rem; }
+        .filters button { padding: 0.6rem 1.05rem; border-radius: 980px; border: 1px solid var(--border-dark); background: transparent; color: var(--text-on-dark); font: inherit; font-size: 0.92rem; font-weight: 600; cursor: pointer; }
+        .filters button:hover { border-color: var(--blue-skies); }
+        .filters button[aria-pressed="true"] { background: var(--accent-on-dark); border-color: var(--accent-on-dark); color: #191939; }
+
+        .segments { list-style: none; max-width: 820px; margin-top: 1.25rem; }
+        .segments > li { padding: 1.15rem 1.25rem; margin-bottom: 0.9rem; border: 1px solid var(--border-dark); border-radius: 14px; background: var(--bg-dark-card); }
+        .segments > li.plain { padding: 0.6rem 1.25rem; border-color: transparent; background: transparent; color: var(--text-on-dark-muted); }
+        .segments h3 { font-size: 1.02rem; line-height: 1.4; margin-bottom: 0.5rem; }
+        .segments .num { font-size: 0.82rem; color: var(--text-on-dark-muted); }
+        .segments .text { font-size: 0.93rem; line-height: 1.65; overflow-wrap: anywhere; }
+        .segments .why { margin-top: 0.8rem; font-size: 0.93rem; }
+        .segments mark { background: rgba(134, 187, 216, 0.28); color: inherit; border-radius: 3px; padding: 0.05em 0; }
+        .ok { color: var(--ok); }
+        .missed { color: var(--wait); }
+        .wrong { color: var(--bad); }
+
+        .segments details { margin-top: 0.8rem; }
+        .segments summary { cursor: pointer; font-size: 0.88rem; font-weight: 600; color: var(--accent-on-dark); }
+        .segments table { width: 100%; max-width: 460px; margin-top: 0.6rem; border-collapse: collapse; font-size: 0.86rem; font-variant-numeric: tabular-nums; }
+        .segments th, .segments td { padding: 0.35rem 0; border-top: 1px solid var(--border-dark); text-align: right; font-weight: 500; }
+        .segments th:first-child { text-align: left; }
+        .segments tr.over > * { font-weight: 700; color: var(--text-on-dark); }
+
+        .chapter-light > .container::before { content: none; }
+        .scores { width: 100%; max-width: 760px; margin-top: 1.5rem; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+        .scores th, .scores td { padding: 0.7rem 0 0.7rem 0.75rem; border-top: 1px solid var(--border-light); text-align: right; font-weight: 500; }
+        .scores th:first-child { text-align: left; padding-left: 0; }
+        .scores thead th { border-top: 0; font-size: 0.88rem; vertical-align: bottom; }
+        .scores tfoot > tr > * { border-top: 2px solid currentColor; border-bottom: 1px solid var(--border-light); font-weight: 800; }
+
+        .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(1.5rem, 4vw, 3rem); }
+        .two ul { margin: 0.9rem 0 0 1.1rem; color: var(--text-on-dark-muted); }
+        .two li { margin-bottom: 0.6rem; }
+
+        .foot { background: #0E1024; border-top: 1px solid var(--border-dark); padding: 2rem 0; font-size: 0.9rem; color: var(--text-on-dark-muted); }
+        .foot a { color: var(--accent-on-dark); }
+        .foot p + p { margin-top: 0.6rem; }
+
+        @media (max-width: 860px) { .two { grid-template-columns: minmax(0, 1fr); } }
+        @media (max-width: 560px) {
+            .segments > li { padding: 1rem; }
+            .segments > li.plain { padding: 0.5rem 1rem; }
+            .scores { font-size: 0.9rem; }
+        }
+    </style>
+</head>
+<body>
+    <header class="navbar">
+        <div class="nav-container">
+            <a href="https://aral3000.github.io/" class="logo"><span class="logo-name">Athallah</span><span class="logo-dot">.</span></a>
+            <div class="nav-actions">
+                <a href="https://aral3000.github.io/" class="btn-nav-outline">Portfolio</a>
+            </div>
+        </div>
+    </header>
+
+    <main>
+        <section class="chapter-dark intro">
+            <div class="container">
+                <p class="section-eyebrow">NLP experiment</p>
+                <h1 class="section-headline">ClauseLens NLP</h1>
+                <p class="section-lead">A model that reads English contracts and finds 8 types of clauses, such as governing law and non-compete. It combines a fine-tuned DeBERTa-v3 with a TF-IDF model, trained on the public CUAD dataset.</p>
+                <p class="notice">This page shows saved predictions, not a live demo. The model scored 0.79 Macro F1 on a sampled test set, just under my target of 0.80, and 0.70 on all segments of the test contracts.</p>
+                <div class="actions">
+                    <a class="btn-keynote-primary" href="#contract">See the predictions</a>
+                    <a class="btn-keynote-secondary" href="https://github.com/aral3000/clauselens-nlp" target="_blank" rel="noopener noreferrer">View code on GitHub</a>
+                </div>
+            </div>
+        </section>
+
+        <section class="chapter-dark-obsidian block" id="contract">
+            <div class="container">
+                <h2>One contract the model had never seen</h2>
+                <p class="on-dark-muted">This is a 2019 consulting agreement from the test set, split into 36 segments. CUAD marks a clause in 8 of them. The model found 7, missed 1, and raised 1 false alarm.</p>
+                <p class="on-dark-muted">Highlighted text is what the CUAD annotators marked. The model only labels whole segments, so it does not point to the exact sentence.</p>
+                <div class="filters" role="group" aria-label="Segments to show" id="filters"></div>
+                <ol class="segments" id="segments"></ol>
+                <noscript><p>The contract view needs JavaScript. The scores below do not.</p></noscript>
+                <p class="on-dark-muted">I did not pick this contract for its score. I set a rule first: 20 to 60 segments and at least 4 clause types. Three test contracts fit, and this one had the middle score. Many other contracts are harder, as the scores below show.</p>
+            </div>
+        </section>
+
+        <section class="chapter-light block">
+            <div class="container">
+                <h2>Scores by clause type</h2>
+                <p>F1 combines how many clauses were found with how many alarms were right; 1.00 is perfect. The sampled set has 4 segments without a clause for every segment that has one. Real contracts have far more, so the last column is closer to real use.</p>
+                <table class="scores">
+                    <thead><tr><th scope="col">Clause type</th><th scope="col">Examples in sampled set</th><th scope="col">F1, sampled</th><th scope="col">F1, all segments</th></tr></thead>
+                    <tbody>
+                        <tr><th scope="row">Governing Law</th><td>70</td><td>0.98</td><td>0.94</td></tr>
+                        <tr><th scope="row">Auto-Renewal / Renewal Term</th><td>37</td><td>0.82</td><td>0.78</td></tr>
+                        <tr><th scope="row">Audit Rights</th><td>80</td><td>0.86</td><td>0.77</td></tr>
+                        <tr><th scope="row">Liquidated Damages</th><td>19</td><td>0.75</td><td>0.67</td></tr>
+                        <tr><th scope="row">Termination for Convenience</th><td>38</td><td>0.72</td><td>0.65</td></tr>
+                        <tr><th scope="row">Non-Compete / Exclusivity</th><td>98</td><td>0.80</td><td>0.64</td></tr>
+                        <tr><th scope="row">IP Ownership Assignment</th><td>46</td><td>0.73</td><td>0.63</td></tr>
+                        <tr><th scope="row">Uncapped Liability</th><td>28</td><td>0.65</td><td>0.52</td></tr>
+                    </tbody>
+                    <tfoot><tr><th scope="row">Macro F1</th><td></td><td>0.79</td><td>0.70</td></tr></tfoot>
+                </table>
+            </div>
+        </section>
+
+        <section class="chapter-dark block">
+            <div class="container two">
+                <div>
+                    <h2>What I learned</h2>
+                    <ul>
+                        <li>TF-IDF alone was a strong baseline. On the sampled set the combined model is 2.1 points better, but that gain is not certain. On all segments it is 5.4 points better.</li>
+                        <li>INT8 compression cut DeBERTa from 738 MB to 329 MB. The combined model lost 0.8 to 1.4 points, depending on the CPU.</li>
+                        <li>On a 4-core CPU, DeBERTa's 95th percentile time per segment fell from 665 ms in PyTorch to 449 ms with ONNX Runtime and INT8. Most of that gain came from ONNX Runtime.</li>
+                    </ul>
+                </div>
+                <div>
+                    <h2>Limits</h2>
+                    <ul>
+                        <li>Some clause types have few test examples, so their scores can move a lot.</li>
+                        <li>I used the same test set to report several experiments, so the scores may be slightly optimistic.</li>
+                        <li>Only English commercial contracts were tested.</li>
+                        <li>The predictions on this page come from the model before INT8 compression.</li>
+                    </ul>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="foot">
+        <div class="container">
+            <p>Contract text: <a href="https://www.atticusprojectai.org/cuad" target="_blank" rel="noopener noreferrer">CUAD v1</a> by The Atticus Project, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>. I split it into segments and removed addresses and signatures. This is a learning project, not legal advice.</p>
+            <p>M. Athallah Rafif Aldera · <a href="https://aral3000.github.io/">Back to portfolio</a></p>
+        </div>
+    </footer>
+
+    <script src="contract-data.js"></script>
+    <script>
+        const NOTE = {
+            12: "CUAD marks only the last sentence here, about keeping records. The model scored the segment 0.54, below the 0.80 it needs for this type.",
+            28: "This clause sets a cap on the company's liability. The model read it as uncapped liability, which is close in wording but the opposite in meaning.",
+        };
+        const STATE = {
+            ok: { icon: "\u2713", name: "Found" },
+            missed: { icon: "\u25CB", name: "Missed" },
+            wrong: { icon: "\u2715", name: "False alarm" },
+        };
+        const $ = (id) => document.getElementById(id);
+
+        function element(tag, props = {}, ...children) {
+            const node = Object.assign(document.createElement(tag), props);
+            node.append(...children);
+            return node;
+        }
+
+        const results = (seg) => [
+            ...seg.label.map((type) => ({ type, state: seg.found.includes(type) ? "ok" : "missed" })),
+            ...seg.found.filter((type) => !seg.label.includes(type)).map((type) => ({ type, state: "wrong" })),
+        ];
+        const rows = DATA.segments.map((seg, index) => ({ seg, index, results: results(seg) }));
+        const FILTERS = [
+            { id: "results", label: "Clauses", show: (r) => r.results.length > 0 },
+            ...Object.keys(STATE).map((state) => ({ id: state, label: STATE[state].name, show: (r) => r.results.some((x) => x.state === state) })),
+            { id: "all", label: "Whole contract", show: () => true },
+        ];
+
+        function marked(seg) {
+            const parts = [];
+            let at = 0;
+            for (const [from, to] of seg.marks) {
+                parts.push(seg.text.slice(at, from), element("mark", { textContent: seg.text.slice(from, to) }));
+                at = to;
+            }
+            return element("p", { className: "text" }, ...parts, seg.text.slice(at));
+        }
+
+        function scoreTable(seg) {
+            const order = DATA.types.map((_, i) => i).sort((a, b) => seg.p[b] - seg.p[a]);
+            return element("details", {}, element("summary", { textContent: "Model scores" }),
+                element("table", {},
+                    element("thead", {}, element("tr", {}, ...["Clause type", "Score", "Needed"].map((t) => element("th", { scope: "col", textContent: t })))),
+                    element("tbody", {}, ...order.map((i) => element("tr", { className: seg.found.includes(i) ? "over" : "" },
+                        element("th", { scope: "row", textContent: DATA.types[i] }),
+                        element("td", { textContent: seg.p[i].toFixed(2) }),
+                        element("td", { textContent: DATA.cutoffs[i].toFixed(2) }))))));
+        }
+
+        function segmentItem({ seg, index, results }) {
+            const number = element("span", { className: "num", textContent: `Segment ${index + 1} of ${rows.length}` });
+            if (!results.length) return element("li", { className: "plain" }, number, marked(seg));
+            return element("li", {}, number,
+                ...results.map((r) => element("h3", {},
+                    element("span", { className: r.state, textContent: `${STATE[r.state].icon} ${STATE[r.state].name}: ` }), DATA.types[r.type])),
+                marked(seg),
+                ...(NOTE[index] ? [element("p", { className: "why", textContent: NOTE[index] })] : []),
+                scoreTable(seg));
+        }
+
+        function show(id) {
+            const filter = FILTERS.find((f) => f.id === id);
+            document.querySelectorAll("[data-filter]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.filter === id)));
+            $("segments").replaceChildren(...rows.filter(filter.show).map(segmentItem));
+        }
+
+        $("filters").append(...FILTERS.map((f) => {
+            const button = element("button", { type: "button", textContent: `${f.label} (${rows.filter(f.show).length})` });
+            button.dataset.filter = f.id;
+            button.addEventListener("click", () => show(f.id));
+            return button;
+        }));
+        show("results");
+    </script>
+</body>
+</html>
