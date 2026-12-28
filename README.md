@@ -1,8 +1,10 @@
 # ClauseLens NLP
 
+**Try it: [clauselens-nlp.vercel.app](https://clauselens-nlp.vercel.app)**. Paste an English contract and see the clauses it finds. The demo runs in the browser, so the text is not sent anywhere.
+
 An experiment that finds 8 types of contract clauses, trained on the public [CUAD](https://www.atticusprojectai.org/cuad) dataset. It combines a fine-tuned DeBERTa-v3 model with a TF-IDF model, then compresses DeBERTa to INT8 to make it smaller and faster on a CPU.
 
-**Status:** the model came close to its accuracy target but missed two of its three goals, so the application planned around it has not been built. The working code is in `ml/`. A static page in `site/` shows the model's saved predictions on one test contract. The `backend/`, `frontend/` and `deploy/` folders are empty placeholders.
+**Status:** the model came close to its accuracy target but missed two of its three goals, so the full application planned around it has not been built. The working code is in `ml/`. The demo in `site/` runs the light TF-IDF model only. The `backend/`, `frontend/` and `deploy/` folders are empty placeholders.
 
 > **Disclaimer:** This is a learning project, not legal advice.
 
@@ -43,6 +45,12 @@ F1 of the combined model per clause type, on the sampled test set:
 
 "Auto-Renewal / Renewal Term" also covers ordinary renewal terms, not only automatic renewal.
 
+### The model in the demo
+
+The demo uses the TF-IDF model with 50,000 terms instead of 200,000. On whole validation contracts it scored the same within noise, and the download is about 1 MB. Its Macro F1 is 0.752 on the sampled test set and 0.648 on all segments. It is weak on Uncapped Liability (0.36) and Non-Compete / Exclusivity (0.50) on all segments, and the page warns about both. Per-class scores are in `ml/eval_reports/web_model_report.json`.
+
+`site/clauselens.js` repeats the scikit-learn steps in JavaScript. On all 10,141 test segments its decisions were identical to the Python model.
+
 ### Size and speed
 
 INT8 reduced the DeBERTa model from 738 MB to 329 MB. Time per text segment for DeBERTa alone, on a 4-core Kaggle CPU (Intel Xeon 2.20 GHz). Each of 100 segments was timed 3 times and the median was used. Tokenization and TF-IDF are not included.
@@ -78,6 +86,7 @@ The training scripts for these two attempts are not in this repository.
 3. `blend.py` picks the model, the blend weight and the decision thresholds on validation data, then scores the test set.
 4. `export_onnx_int8.py` converts the model to ONNX INT8 and checks its outputs against the original.
 5. `benchmark.py` compares F1, latency and size.
+6. `export_web.py` trains the smaller TF-IDF model and writes the files the demo loads.
 
 The recorded results are in `ml/eval_reports/`. The benchmark reports from 24 December also list the CPU and package versions.
 
@@ -96,6 +105,7 @@ Python 3.11 or newer is recommended.
 ```bash
 pip install -r ml/requirements.txt
 python -m unittest discover -s ml/tests
+node --test "tests/*.test.mjs"
 ```
 
 The TF-IDF model trains on a CPU:
@@ -104,10 +114,11 @@ The TF-IDF model trains on a CPU:
 python ml/prepare_cuad.py --out-dir ml/data/processed --max-neg-ratio 8
 python ml/prepare_cuad.py --out-dir ml/data/processed_all --max-neg-ratio 0
 python ml/tfidf_model.py
+python ml/export_web.py
 ```
 
 The full run, including DeBERTa, uses a Kaggle T4 GPU: `ml/kaggle_phase1.py`.
 
 ## Data
 
-CUAD v1 by The Atticus Project, licensed under CC BY 4.0. The data and model weights are not stored in this repository.
+CUAD v1 by The Atticus Project, licensed under CC BY 4.0. The data and the DeBERTa weights are not stored in this repository. `site/` holds the small TF-IDF model and one sample contract, split into segments and with addresses and signatures removed.
