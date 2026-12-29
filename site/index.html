@@ -4,11 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ClauseLens: contract clause finder | M. Athallah Rafif Aldera</title>
-    <meta name="description" content="Paste an English contract and see 7 types of key clauses marked in seconds. A machine learning demo that runs in your browser.">
+    <meta name="description" content="Upload or paste an English contract and see 7 types of key clauses marked in seconds. A machine learning demo that runs in your browser.">
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://clauselens-nlp.vercel.app/">
     <meta property="og:title" content="ClauseLens: contract clause finder">
-    <meta property="og:description" content="Paste an English contract and see 7 types of key clauses marked in seconds. A machine learning demo that runs in your browser.">
+    <meta property="og:description" content="Upload or paste an English contract and see 7 types of key clauses marked in seconds. A machine learning demo that runs in your browser.">
     <meta property="og:image" content="https://clauselens-nlp.vercel.app/preview.png">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="theme-color" content="#191939">
@@ -38,6 +38,8 @@
         .demo .container { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(1.5rem, 3vw, 2.5rem); align-items: start; }
         .input { position: sticky; top: calc(var(--nav-height) + 1.25rem); }
         .input label, .results h2 { display: block; font-size: 1.1rem; font-weight: 700; letter-spacing: 0; line-height: 1.4; margin-bottom: 0.6rem; }
+        .upload { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; margin-bottom: 1.25rem; font-size: 0.92rem; color: var(--text-on-dark-muted); }
+        .input.dragging textarea { border-color: var(--accent-on-dark); }
         .input textarea { display: block; width: 100%; height: min(52vh, 460px); padding: 1rem; border: 1px solid var(--border-dark); border-radius: 14px; background: var(--bg-dark-card); color: var(--text-on-dark); font: inherit; font-size: 0.92rem; line-height: 1.6; resize: vertical; color-scheme: dark; }
         .input textarea::placeholder { color: var(--text-on-dark-muted); opacity: 1; }
         .actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 0.9rem; }
@@ -105,7 +107,7 @@
             <div class="container">
                 <p class="section-eyebrow">Machine learning demo</p>
                 <h1 class="section-headline">Find the key clauses in a contract</h1>
-                <p class="section-lead">Paste an English contract. ClauseLens marks 7 types of clauses worth reading closely before signing, such as renewal, termination and audit rights, and shows the words behind each result. It runs in your browser, so your text is not sent anywhere.</p>
+                <p class="section-lead">Upload a contract in English as a PDF, or paste its text. ClauseLens marks 7 types of clauses worth reading closely before signing, such as renewal, termination and audit rights, and shows the words behind each result. It runs in your browser, so your file and text are not sent anywhere.</p>
                 <p class="byline">I prepared the data, trained and tested the models, and built this page. Python, scikit-learn, PyTorch, JavaScript. <a href="#built">How I built it</a></p>
             </div>
         </section>
@@ -113,10 +115,15 @@
         <section class="chapter-dark-obsidian demo" aria-label="Demo">
             <div class="container">
                 <form class="input" id="form">
+                    <div class="upload">
+                        <button class="btn-keynote-primary" type="button" id="upload">Upload a PDF</button>
+                        <input type="file" id="file" accept="application/pdf,.pdf" aria-label="Contract PDF" hidden>
+                        <p>or paste the text below</p>
+                    </div>
                     <label for="contract">Contract text</label>
                     <textarea id="contract" spellcheck="false" placeholder="Paste a contract or a few clauses here"></textarea>
                     <div class="actions">
-                        <button class="btn-keynote-primary" type="submit">Find clauses</button>
+                        <button class="btn-keynote-secondary" type="submit">Find clauses</button>
                         <button class="btn-keynote-secondary" type="button" id="swap">Clear and paste my own</button>
                     </div>
                     <p class="hint">The sample is a real 2019 consulting agreement that the model never saw in training.</p>
@@ -153,6 +160,7 @@
                         <li>I removed an eighth type, uncapped liability. The model missed "liability is unlimited" and sometimes marked liability caps instead.</li>
                         <li>It is weakest on non-compete clauses. Those results carry a warning.</li>
                         <li>It often misses IP ownership clauses: it found 25 of 46 in the test contracts. Even "all intellectual property shall be the sole and exclusive property of the Client" can slip through.</li>
+                        <li>It cannot read scanned PDFs, and PDFs with columns or tables may come out in the wrong order.</li>
                         <li>Only English commercial contracts were tested.</li>
                         <li>I used the same test set for several experiments, so the scores may be slightly optimistic.</li>
                     </ul>
@@ -185,7 +193,7 @@
 
     <footer class="foot">
         <div class="container">
-            <p>Data and sample contract: <a href="https://www.atticusprojectai.org/cuad" target="_blank" rel="noopener noreferrer">CUAD v1</a> by The Atticus Project, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>. I split the sample into segments and removed addresses and signatures. This is a learning project, not legal advice.</p>
+            <p>Data and sample contract: <a href="https://www.atticusprojectai.org/cuad" target="_blank" rel="noopener noreferrer">CUAD v1</a> by The Atticus Project, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>. I split the sample into segments and removed addresses and signatures. PDFs are read with <a href="https://mozilla.github.io/pdf.js/" target="_blank" rel="noopener noreferrer">PDF.js</a> by Mozilla. This is a learning project, not legal advice.</p>
             <p>M. Athallah Rafif Aldera · <a href="https://aral3000.github.io/">Back to portfolio</a></p>
         </div>
     </footer>

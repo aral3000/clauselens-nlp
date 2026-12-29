@@ -1,6 +1,6 @@
 # ClauseLens NLP
 
-**Try it: [clauselens-nlp.vercel.app](https://clauselens-nlp.vercel.app)**. Paste an English contract and see the clauses it finds. The demo runs in the browser, so the text is not sent anywhere.
+**Try it: [clauselens-nlp.vercel.app](https://clauselens-nlp.vercel.app)**. Upload an English contract as a PDF, or paste its text, and see the clauses it finds. The demo runs in the browser, so the file and text are not sent anywhere.
 
 An experiment that finds 8 types of contract clauses, trained on the public [CUAD](https://www.atticusprojectai.org/cuad) dataset. It combines a fine-tuned DeBERTa-v3 model with a TF-IDF model, then compresses DeBERTa to INT8 to make it smaller and faster on a CPU.
 
@@ -60,6 +60,8 @@ The combined model scores 0.724 on the same 7 types over all segments. The goals
 
 `site/clauselens.js` repeats the scikit-learn steps in JavaScript. On all 10,141 test segments its decisions were identical to the Python model; `tests/full-parity.mjs` repeats this check. Pasted text also gets a rule for line breaks inside a paragraph. Only 1 of the 77 test contracts has such a break, so there is no real test score for that part.
 
+`site/pdf.js` reads PDFs with [PDF.js](https://mozilla.github.io/pdf.js/), which is only downloaded when someone opens a PDF. It joins wrapped lines into paragraphs and removes page numbers and repeated headers. As a small check, I turned 8 test contracts into PDFs with three layouts and compared the results with those from the plain text, which had 26 findings. With space between paragraphs, single or double spaced, all 26 were the same. Without that space, 23 were the same, 3 were missing and 1 was new. These PDFs were made from clean text, so real ones can do worse.
+
 ### Size and speed
 
 INT8 reduced the DeBERTa model from 738 MB to 329 MB. Time per text segment for DeBERTa alone, on a 4-core Kaggle CPU (Intel Xeon 2.20 GHz). Each of 100 segments was timed 3 times and the median was used. Tokenization and TF-IDF are not included.
@@ -115,6 +117,7 @@ The recorded results are in `ml/eval_reports/`. The benchmark reports from 24 De
 - The thresholds were chosen on a small validation set (76 contracts).
 - The models look at wording more than meaning. The demo marks "shall not automatically renew" as a renewal clause and "no right to audit" as audit rights.
 - The demo misses many clauses. On all test segments it found 25 of 46 for IP Ownership Assignment and 42 of 98 for Non-Compete / Exclusivity.
+- The demo cannot read scanned PDFs, and PDFs with columns or tables may come out in the wrong order.
 - There is no saved validation record for some settings: the TF-IDF regularisation (`C=20`), the 8 to 1 negative ratio, the INT8 recipe and the choice of 50,000 terms for the demo.
 - Near-identical clauses shared between different contracts were not checked.
 - CUAD contains English commercial contracts. Other languages and contract types were not tested.
@@ -143,4 +146,4 @@ The full run, including DeBERTa, uses a Kaggle T4 GPU: `ml/kaggle_phase1.py`.
 
 ## Data
 
-[CUAD v1](https://www.atticusprojectai.org/cuad) by The Atticus Project, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). I changed it by splitting contracts into segments and grouping its categories into 8 clause types. The data and the DeBERTa weights are not stored in this repository. `site/` holds the small TF-IDF model and one sample contract, split into segments and with addresses and signatures removed.
+[CUAD v1](https://www.atticusprojectai.org/cuad) by The Atticus Project, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). I changed it by splitting contracts into segments and grouping its categories into 8 clause types. The data and the DeBERTa weights are not stored in this repository. `site/` holds the small TF-IDF model and one sample contract, split into segments and with addresses and signatures removed. `site/vendor/pdfjs/` holds PDF.js 6.5.438 by Mozilla, unchanged, under the Apache License 2.0.

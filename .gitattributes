@@ -1,2 +1,5 @@
 # Model files must stay byte for byte the same on every system.
 site/model/* -text
+# Third-party files, kept exactly as published.
+site/vendor/** -text
+*.pdf binary
